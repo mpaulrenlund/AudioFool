@@ -10,10 +10,10 @@ using AudioFool.Core.Analysis;
 using AudioFool.Core.Art;
 using AudioFool.Core.Genius;
 using AudioFool.Core.Library;
+using AudioFool.Core.Lyrics;
 using AudioFool.Core.Models;
 using AudioFool.Core.Playback;
 using AudioFool.Core.Playlists;
-using AudioFool.Core.Scrobbling;
 using AudioFool.Core.Settings;
 using AudioFool.Core.Theme;
 using AudioFool.Formatting;
@@ -32,7 +32,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly AppSettings _settings;
     private readonly DispatcherTimer _positionTimer;
     private readonly DispatcherTimer _searchDebounce;
-    private readonly LastFmScrobbler _scrobbler;
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
 
     private MusicLibrary _library = MusicLibrary.Empty;
@@ -72,16 +71,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _runtime.DefaultOutputChanged += OnDefaultOutputChanged;
         ThemeService.Switched += OnThemeSwitched;
 
-        _scrobbler = new LastFmScrobbler(ScrobbleQueue.Load(ScrobbleQueue.DefaultPath, DateTimeOffset.UtcNow))
-        {
-            Enabled = settings.LastFmScrobbling,
-        };
-        _scrobbler.AuthFailed += OnScrobblerAuthFailed;
-        _scrobbler.StatusChanged += OnScrobblerStatusChanged;
-        if (settings is { LastFmApiKey: { Length: > 0 } key, LastFmApiSecret: { Length: > 0 } secret,
-                          LastFmSessionKey: { Length: > 0 } session })
-            _scrobbler.Connect(key, secret, new LastFmSession(settings.LastFmUserName ?? "", session));
-        RefreshLastFmIndicator();
+        StartListeningHistory();
         RefreshEmptyState();
 
         _positionTimer =new DispatcherTimer(DispatcherPriority.Normal)
@@ -1191,8 +1181,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Fills the now-playing bar with last time's track (the user's request), at
-    /// 0:00 and stopped: nothing is loaded into the engine and nothing is sent to
-    /// Last.fm. Pressing Play starts this track, in its album, or in
+    /// 0:00 and stopped: nothing is loaded into the engine and nothing is recorded
+    /// as a listen. Pressing Play starts this track, in its album, or in
     /// <paramref name="queue"/> when one is given.
     /// </summary>
     private void ShowRestoredTrack(Track track, IReadOnlyList<Track>? queue = null)
@@ -1602,81 +1592,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                    + "Nothing on disk was touched.";
     }
 
-    // --------------------------------------------------------------- last.fm
-
-    [RelayCommand]
-    private void ShowLastFm()
-    {
-        if (Application.Current.MainWindow is not { } owner)
-            return;
-
-        new LastFmWindow(new LastFmViewModel(_scrobbler, _settings), owner).ShowDialog();
-    }
-
-    /// <summary>
-    /// Ctrl+Y: what the user has played, from Last.fm. Its rows are matched
-    /// against what Statistics counts (the ticked folders); a click on one the
-    /// library holds goes to it once the window has closed.
-    /// </summary>
-    [RelayCommand]
-    private void ShowListeningHistory()
-    {
-        if (Application.Current.MainWindow is not { } owner)
-            return;
-
-        // Reads need only the API key and the user name, never the secret or a session.
-        var api = _settings.LastFmApiKey is { Length: > 0 } key ? new LastFmApi(key, secret: "") : null;
-        using var history = new ListeningHistoryViewModel(api, _scrobbler.UserName, _folderFilteredLibrary.AllTracks);
-        if (new ListeningHistoryWindow(history, owner).ShowDialog() != true)
-            return;
-
-        if (history.WantsLastFm)
-            ShowLastFm();
-        else if (history.Chosen is { Target: { } target } row)
-            NavigateTo(target, row.Kind);
-    }
-
-    private void OnScrobblerAuthFailed(object? sender, string message) => ReportProblem(message);
-
-    /// <summary>The status-bar indicator's state.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLastFmShown))]
-    private ScrobblerState _lastFmState;
-
-    /// <summary>
-    /// Only when there is no working session (the user's call): not connected yet,
-    /// or Last.fm rejected the session. Hidden while connected, including when
-    /// scrobbling is off or a send failed, which sort themselves out or were chosen.
-    /// </summary>
-    public bool IsLastFmShown => LastFmState is ScrobblerState.Disconnected or ScrobblerState.NeedsReconnect;
-
-    [ObservableProperty]
-    private string _lastFmLabel = "Last.fm";
-
-    [ObservableProperty]
-    private string _lastFmHelpText = "";
-
-    private void OnScrobblerStatusChanged(object? sender, EventArgs e) => RefreshLastFmIndicator();
-
-    private void RefreshLastFmIndicator()
-    {
-        LastFmState = _scrobbler.State;
-        (LastFmLabel, LastFmHelpText) = LastFmState switch
-        {
-            ScrobblerState.NeedsReconnect =>
-                ("Last.fm: reconnect", "Last.fm stopped accepting scrobbles. Click to reconnect."),
-            ScrobblerState.Off =>
-                ("Last.fm: off", "Scrobbling is switched off. Click to turn it back on."),
-            ScrobblerState.Failing =>
-                ($"Last.fm: {_scrobbler.Pending:N0} waiting",
-                 $"The last send to Last.fm failed: {_scrobbler.LastError?.TrimEnd('.')}. "
-                 + "The plays are kept and will be sent once it answers."),
-            ScrobblerState.Disconnected =>
-                ("Last.fm: not connected", "Not scrobbling. Click to connect to Last.fm."),
-            _ => ("Last.fm", $"Scrobbling to Last.fm as {_scrobbler.UserName}."),
-        };
-    }
-
     // ------------------------------------------------------------ statistics
 
     /// <summary>
@@ -1909,6 +1824,63 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         _ = window.ShowSong(track);
+    }
+
+    /// <summary>
+    /// Asks LRCLIB when a song's own files have no lyrics; kept for the whole run.
+    /// ThemeLab swaps in one over a made-up LRCLIB.
+    /// </summary>
+    public OnlineLyrics OnlineLyrics { get; set; } = new(new LrcLibClient());
+
+    private LyricsWindow? _lyricsWindow;
+
+    /// <summary>
+    /// One song's lyrics (right-click → Lyrics…, Ctrl+K; the user's request,
+    /// 2026-11-30). Not modal, one at a time, as Genius: with the window open,
+    /// another song switches it.
+    /// </summary>
+    [RelayCommand]
+    private void ShowLyrics(Track? track)
+    {
+        if (track is null || Application.Current.MainWindow is not { } owner)
+            return;
+
+        if (_lyricsWindow is not { } window)
+        {
+            var model = new LyricsViewModel(OnlineLyrics, t => _artService.GetTrackArtAsync(t, AlbumHeaderArtWidth));
+            window = _lyricsWindow = new LyricsWindow(model, owner, this, () => _engine.Heard, PlayLyricAt);
+            window.Closed += (_, _) => _lyricsWindow = null;
+            window.Show();
+        }
+        else
+        {
+            if (window.WindowState == WindowState.Minimized)
+                window.WindowState = WindowState.Normal;
+            window.Activate();
+        }
+
+        _ = window.ShowSong(track);
+    }
+
+    /// <summary>
+    /// A click on a timed lyric line: the song from that line. A seek when it is the
+    /// song loaded, playing or paused; otherwise it starts as a double-click would
+    /// (with the shown list after it) and then jumps (the user's call, 2026-11-30).
+    /// </summary>
+    private void PlayLyricAt(Track track, TimeSpan at)
+    {
+        static bool Same(Track? a, Track b) =>
+            a is not null && string.Equals(a.FilePath, b.FilePath, StringComparison.OrdinalIgnoreCase);
+
+        if (!Same(_engine.CurrentTrack, track))
+        {
+            var shown = Tracks.FirstOrDefault(t => Same(t, track)) ?? track;
+            PlayTrack(shown);
+            if (!Same(_engine.CurrentTrack, track))
+                return;
+        }
+
+        _engine.Seek(at);
     }
 
     /// <summary>
@@ -2337,11 +2309,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         // The now-playing note and the window title compare by reference, so
         // they would lose the playing track once its old copy left the library.
-        // The scrobbler holds its own copy, which would scrobble the old tags.
+        // The listen recorder holds its own copy, which would record the old tags.
         if (NowPlaying is { } playing && updatedByPath.TryGetValue(playing.FilePath, out var renamed))
         {
             NowPlaying = renamed;
-            _scrobbler.TrackRetagged(renamed);
+            _recorder.TrackRetagged(renamed);
         }
     }
 
@@ -2702,7 +2674,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // description is only accurate once a track is actually running.
         RefreshOutputState();
 
-        _scrobbler.TrackStarted(track, TimeSpan.FromSeconds(DurationSeconds));
+        _recorder.TrackStarted(track, TimeSpan.FromSeconds(DurationSeconds));
 
         _ = LoadNowPlayingArtAsync(track);
     }
@@ -2760,7 +2732,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         if (state == PlaybackState.Stopped)
         {
-            _scrobbler.Stopped();
+            _recorder.Stopped();
 
             _updatingPositionFromTimer = true;
             PositionSeconds = 0;
@@ -2803,7 +2775,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // Before the seeking check: the tracker wants the position the audio is
         // really at, whatever the slider is doing.
         if (heard.Track is not null)
-            _scrobbler.Advance(heard.Position, heard.Track);
+            _recorder.Advance(heard.Position, heard.Track);
 
         if (IsSeeking)
             return;
@@ -2838,9 +2810,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _engine.PlaybackFinished -= OnEnginePlaybackFinished;
         _engine.TracksSkipped -= OnEngineTracksSkipped;
 
-        _scrobbler.AuthFailed -= OnScrobblerAuthFailed;
-        _scrobbler.StatusChanged -= OnScrobblerStatusChanged;
         ThemeService.Switched -= OnThemeSwitched;
+
+        StopListeningHistory();
 
         _scanCts?.Cancel();
         _scanCts?.Dispose();
@@ -2888,7 +2860,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void SaveVolumeOnly()
     {
         // Unreadable just now: losing the volume is better than writing defaults
-        // over the music folders and the Last.fm login.
+        // over the music folders and the sync token.
         if (!AppSettings.TryLoadCurrent(_settings, out var onDisk))
             return;
 

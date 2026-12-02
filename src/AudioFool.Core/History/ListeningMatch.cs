@@ -2,12 +2,12 @@ using System.Globalization;
 using System.Text;
 using AudioFool.Core.Models;
 
-namespace AudioFool.Core.Scrobbling;
+namespace AudioFool.Core.History;
 
 /// <summary>
-/// Finds the library's copy of an artist, album or song Last.fm names, so a
-/// Listening History row can go to it. Last.fm's names came from tags (this
-/// app's and other players'), sometimes corrected by Last.fm, so they are
+/// Finds the library's copy of an artist, album or song a listen names, so a
+/// Listening History row can go to it. The names came from tags (this
+/// app's and the phone's, which may have been edited since), so they are
 /// compared loosely: case, accents, punctuation and "&amp;"/"and" don't count.
 /// A trailing "(Remastered)" or "[Deluxe Edition]" on an album or song title is
 /// tried without, too. Nothing is a guess beyond that: no match, no row to click.

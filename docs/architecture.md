@@ -1,6 +1,6 @@
 # Architecture notes
 
-How the trickier parts of AudioFool work (library filtering, themes, shuffle and repeat, tag editing, title bar, one copy, the close X, the Genius window). Moved out of HANDOFF.md on 2026-11-11, word for word.
+How the trickier parts of AudioFool work (library filtering, themes, shuffle and repeat, tag editing, title bar, one copy, the close X, the Genius and Lyrics windows). Moved out of HANDOFF.md on 2026-11-11, word for word.
 
 ---
 
@@ -332,7 +332,7 @@ entries for Add Folder bind their commands via
 - **The fallback** if Genius closes it: the documented API (`api.genius.com`), which
   needs a client access token and has **no comments and no Q&A**. The user has made
   Genius API credentials and kept them (2026-11-04); ask for the client access token
-  only then, and store it like the Last.fm secret (DPAPI in settings), never in the repo.
+  only then, and store it like the History Sync token (DPAPI in settings), never in the repo.
 - **Matching** is the part to tune if the user reports a wrong or missed page:
   `GeniusMatch.ExtraWords` (what counts as an extra in a trailing bracket or " - "
   tail), artist keys (any artist of a joint credit, "The" optional). A live check is a
@@ -340,3 +340,26 @@ entries for Add Folder bind their commands via
   `GeniusLookup.FindAsync` gently (400 ms apart); session 75's run: 32 of 50 matched,
   all right, the rest soundtracks and instrumentals Genius doesn't have. The probe
   wasn't kept.
+
+### The Lyrics window (session 84)
+- **Where:** `Core/Lyrics/` (`Lrc` and `SongLyrics` in `Lyrics.cs`; `LrcFile` and
+  `LocalLyrics` read the .lrc and the tags; `LrcLibClient`, `LrcLibMatch`, `OnlineLyrics`
+  in `LrcLib.cs`), `LyricsWindow` + `LyricsViewModel`, `Theming/LyricGrow.cs` (`GrowRoom`
+  lays a line out narrower so it can grow; `LyricGrow.IsCurrent` animates the scale),
+  `MainViewModel.ShowLyrics` (one window, reused) and `PlayLyricAt`. Ported from
+  AudioFool-Android's `core/lyrics/` with its tests (`LyricsTests`); ThemeLab
+  `--window lyrics` (ALL OK in both themes).
+- **Following** reads `AudioEngine.Heard` every `lyrics.tickMs` from the window's own
+  timer, not the main window's 250 ms position tick, and lights nothing unless the heard
+  track is the window's song (compared by file path). The glide is a 15 ms
+  `DispatcherTimer`, not `CompositionTarget.Rendering`, so ThemeLab can step it.
+- **A click while another song plays** runs `PlayTrack` (the shown list as the queue,
+  as a double-click) and then `AudioEngine.Seek` straight away. A headless probe
+  (session 84, volume 0) showed that's enough: no wait is needed between them. A seek
+  while paused shows its target in `Heard` at once and reaches the stream on Resume.
+- **LRCLIB** (`https://lrclib.net/api/get` and `/search`) is documented and needs no
+  key; it asks apps to name themselves in the User-Agent. Matching reuses
+  `GeniusMatch` (artist keys, title extras) and allows 3 s of length difference.
+- **ThemeLab quirk:** an off-screen window lays itself out again at its own height
+  (840 px here) whenever the dispatcher runs after a change, whatever `Height` says;
+  the case steps the follow and glide by reflection at the render's height instead.

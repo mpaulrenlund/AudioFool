@@ -8,13 +8,14 @@ namespace AudioFool.Core.Settings;
 /// <summary>
 /// Keeps a secret in settings.json encrypted with Windows' own per-account
 /// encryption (DPAPI) rather than as plain text (session 71, the user's call;
-/// session 60's review): the Last.fm API secret and session key. Written as
+/// session 60's review): Last.fm's secret until it was removed, the GitHub token for
+/// Listening History since (2026-12-02). Written as
 /// <c>"dpapi:"</c> and the encrypted bytes in base64.
 /// <para>
 /// Only this Windows account on this PC can read it back, so a settings.json
 /// copied, synced or attached somewhere is no use to anyone else. Any program
 /// running as the user still could, as with any secret an app keeps. Elsewhere,
-/// or with the bytes damaged, it reads as missing and Last.fm asks to connect
+/// or with the bytes damaged, it reads as missing and History Sync asks for it
 /// again. A plain value from before session 71 is read as it is and written
 /// encrypted on the next save. Never throws.
 /// </para>

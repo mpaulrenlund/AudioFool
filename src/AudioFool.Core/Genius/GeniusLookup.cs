@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using AudioFool.Core.Scrobbling;
+using AudioFool.Core.History;
 
 namespace AudioFool.Core.Genius;
 

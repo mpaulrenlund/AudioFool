@@ -1,63 +1,66 @@
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
+using AudioFool.Core.History;
 using AudioFool.Core.Models;
-using AudioFool.Core.Scrobbling;
 
 namespace AudioFool.ViewModels;
 
+/// <summary>What Listening History needs to know about the GitHub sync, and a way to run one.</summary>
+public interface IHistorySync
+{
+    bool IsSetUp { get; }
+    bool IsSyncing { get; }
+    DateTimeOffset? SyncedAt { get; }
+
+    /// <summary>The last sync's error, or null when it went through.</summary>
+    string? Error { get; }
+
+    /// <summary>Syncs now (or joins the sync running). Never throws.</summary>
+    Task SyncAsync();
+}
+
 /// <summary>
-/// Backs <see cref="ListeningHistoryWindow"/>: the user's Last.fm totals, their
-/// top artists, albums and tracks for a chosen period, and what they played
-/// last. Read-only; nothing is saved. Each period's lists are kept while the
-/// window is open, so going back to one is instant.
+/// Backs <see cref="ListeningHistoryWindow"/>: the chosen period's totals and top
+/// artists, albums and songs, and the latest plays, all from AudioFool's own
+/// record (<see cref="ListenLog"/>, since 2026-12-02; Last.fm before). Read-only.
+/// Shows what is on this PC at once, then syncs and shows the phone's plays too
+/// when they arrive.
 /// </summary>
 public sealed partial class ListeningHistoryViewModel : ObservableObject, IDisposable
 {
     public const int TopCount = 10;
     public const int RecentCount = 20;
 
-    private const ListeningPeriod FirstPeriod = ListeningPeriod.Year;
+    public const string PhoneDevice = "phone";
 
-    private readonly LastFmApi? _api;
-    private readonly string? _userName;
+    private const HistoryPeriod FirstPeriod = HistoryPeriod.YearToDate;
+
+    private readonly ListenLog _log;
     private readonly IReadOnlyList<Track> _library;
+    private readonly IHistorySync? _sync;
     private readonly TimeProvider _clock;
-    private readonly CancellationTokenSource _closing = new();
-    private readonly Dictionary<ListeningPeriod, TopLists> _periods = [];
     private ListeningMatch _match = ListeningMatch.Empty;
-    private ListeningPeriod _period = FirstPeriod;
+    private IReadOnlyList<Listen> _listens = [];
+    private HistoryPeriod _period = FirstPeriod;
+    private bool _closed;
 
-    private sealed record TopLists(IReadOnlyList<TopEntry> Artists, IReadOnlyList<TopEntry> Albums, IReadOnlyList<TopEntry> Tracks);
-
-    /// <param name="api">Null when AudioFool isn't connected to Last.fm.</param>
     /// <param name="library">What the rows are matched against: the ticked folders' songs.</param>
-    public ListeningHistoryViewModel(LastFmApi? api, string? userName, IReadOnlyList<Track> library, TimeProvider? clock = null)
+    /// <param name="sync">Null in ThemeLab; the main window's sync otherwise.</param>
+    public ListeningHistoryViewModel(ListenLog log, IReadOnlyList<Track> library, IHistorySync? sync, TimeProvider? clock = null)
     {
-        _userName = string.IsNullOrWhiteSpace(userName) ? null : userName;
-        _api = _userName is null ? null : api;
+        _log = log;
         _library = library;
+        _sync = sync;
         _clock = clock ?? TimeProvider.System;
 
-        Title = _userName is null ? "Listening History" : $"Listening History · {_userName}";
-        Periods = [.. ListeningPeriods.All.Select(p => new PeriodChoice(this, p, p == FirstPeriod))];
-        _message = IsConnected ? "Loading from Last.fm…" : null;
+        Periods = [.. HistoryPeriods.All.Select(p => new PeriodChoice(this, p, p == FirstPeriod))];
     }
 
-    public string Title { get; }
-
-    public bool IsConnected => _api is not null;
-    public bool IsNotConnected => !IsConnected;
+    public string Title => "Listening History";
 
     public IReadOnlyList<PeriodChoice> Periods { get; }
 
-    /// <summary>The line in place of everything while the first answer is awaited, or when it failed.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsMessage))]
-    private string? _message;
-
-    public bool ShowsMessage => Message is not null;
-
-    /// <summary>True once the first answer is in: the tiles, the switch and the sections show.</summary>
+    /// <summary>True once the library is matched and the first period shown.</summary>
     [ObservableProperty]
     private bool _isLoaded;
 
@@ -76,152 +79,141 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
     [ObservableProperty]
     private IReadOnlyList<ListeningRow> _recent = [];
 
-    /// <summary>What the three top sections say when they have no rows: loading, nothing played, or why not.</summary>
+    /// <summary>What the three top sections say when they have no rows.</summary>
     [ObservableProperty]
     private string _topEmptyText = "";
 
     public string RecentEmptyText => "Nothing played yet.";
 
+    /// <summary>The line beside Close: whether and when the phone's plays were last fetched.</summary>
+    [ObservableProperty]
+    private string _syncText = "";
+
     /// <summary>The row the window was closed by clicking, if any.</summary>
     public ListeningRow? Chosen { get; set; }
 
-    /// <summary>The window was closed by the link to the Last.fm window.</summary>
-    public bool WantsLastFm { get; set; }
-
-    /// <summary>Fetches the totals, the first period's lists and the recent plays, all at once.</summary>
+    /// <summary>Shows what is here, then syncs and shows it again with whatever came in.</summary>
     public async Task LoadAsync()
     {
-        if (_api is not { } api || _userName is not { } user)
+        _listens = _log.All();
+        _match = await Task.Run(() => new ListeningMatch(_library));
+        if (_closed)
             return;
 
-        var ct = _closing.Token;
-        try
-        {
-            var match = Task.Run(() => new ListeningMatch(_library), ct);
-            var profile = api.GetProfileAsync(user, ct);
-            var recent = api.GetRecentTracksAsync(user, RecentCount, ct);
-            var top = FetchPeriodAsync(api, user, FirstPeriod, ct);
-            await Task.WhenAll(match, profile, recent, top);
+        Show();
+        IsLoaded = true;
 
-            _match = await match;
-            _periods[FirstPeriod] = await top;
-            Tiles = MakeTiles(await profile);
-            Recent = [.. (await recent).Select(MakeRecentRow)];
-            ShowPeriod(FirstPeriod);
-            Message = null;
-            IsLoaded = true;
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        if (_sync is not { IsSetUp: true } sync)
         {
+            SyncText = SyncLine();
+            return;
         }
-        catch (LastFmException ex)
-        {
-            Message = $"Couldn't load your listening history. {ex.Message.TrimEnd('.')}.";
-        }
+
+        SyncText = "Syncing with GitHub…";
+        await sync.SyncAsync();
+        if (_closed)
+            return;
+
+        _listens = _log.All();
+        Show();
+        SyncText = SyncLine();
     }
 
-    /// <summary>A period chosen on the switch: shown at once if already fetched, otherwise fetched now.</summary>
-    internal async void SelectPeriod(ListeningPeriod period)
+    internal void SelectPeriod(HistoryPeriod period)
     {
-        if (period == _period || _api is not { } api || _userName is not { } user)
+        if (period == _period)
             return;
 
         _period = period;
-        if (_periods.ContainsKey(period))
-        {
-            ShowPeriod(period);
-            return;
-        }
-
-        TopArtists = TopAlbums = TopTracks = [];
-        TopEmptyText = "Loading…";
-
-        var ct = _closing.Token;
-        try
-        {
-            var lists = await FetchPeriodAsync(api, user, period, ct);
-            _periods[period] = lists;
-            if (_period == period)
-                ShowPeriod(period);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-        }
-        catch (LastFmException ex)
-        {
-            if (_period == period)
-                TopEmptyText = $"Couldn't load this period. {ex.Message.TrimEnd('.')}.";
-        }
+        if (IsLoaded)
+            Show();
     }
 
-    private static async Task<TopLists> FetchPeriodAsync(LastFmApi api, string user, ListeningPeriod period, CancellationToken ct)
+    private void Show()
     {
-        var artists = api.GetTopArtistsAsync(user, period, TopCount, ct);
-        var albums = api.GetTopAlbumsAsync(user, period, TopCount, ct);
-        var tracks = api.GetTopTracksAsync(user, period, TopCount, ct);
-        await Task.WhenAll(artists, albums, tracks);
-        return new TopLists(await artists, await albums, await tracks);
+        var now = _clock.GetUtcNow();
+        var (from, to) = HistoryPeriods.Range(_period, now, _clock.LocalTimeZone);
+        var summary = ListenStats.Summarize(_listens, from, to, TopCount);
+
+        var t = summary.Totals;
+        Tiles =
+        [
+            new($"{t.Plays:N0}", "Plays"),
+            new($"{t.Minutes:N0}", "Minutes"),
+            new($"{t.Artists:N0}", "Artists"),
+            new($"{t.Albums:N0}", "Albums"),
+            new($"{t.Songs:N0}", "Songs"),
+        ];
+
+        TopArtists = TopRows(summary.Artists, e => (ListeningKind.Artist, _match.Artist(e.Name)));
+        TopAlbums = TopRows(summary.Albums, e => (ListeningKind.Album, _match.Album(e.Artist ?? "", e.Name)));
+        TopTracks = TopRows(summary.Songs, e => (ListeningKind.Song, _match.Song(e.Artist ?? "", e.Name)));
+        TopEmptyText = EmptyText(_period);
+
+        Recent = [.. ListenStats.Recent(_listens, RecentCount).Select(l => MakeRecentRow(l, now))];
     }
 
-    private void ShowPeriod(ListeningPeriod period)
+    public static string EmptyText(HistoryPeriod period) => period switch
     {
-        var lists = _periods[period];
-        TopArtists = TopRows(lists.Artists, e => (ListeningKind.Artist, _match.Artist(e.Name)));
-        TopAlbums = TopRows(lists.Albums, e => (ListeningKind.Album, _match.Album(e.Artist ?? "", e.Name)));
-        TopTracks = TopRows(lists.Tracks, e => (ListeningKind.Song, _match.Song(e.Artist ?? "", e.Name)));
-        TopEmptyText = period switch
+        HistoryPeriod.LastWeek => "Nothing played in the last week.",
+        HistoryPeriod.LastMonth => "Nothing played in the last month.",
+        HistoryPeriod.LastThreeMonths => "Nothing played in the last 3 months.",
+        HistoryPeriod.YearToDate => "Nothing played this year yet.",
+        HistoryPeriod.LastYear => "Nothing played last year.",
+        _ => "Nothing played yet.",
+    };
+
+    private string SyncLine()
+    {
+        if (_sync is not { IsSetUp: true } sync)
+            return "Recorded on this PC only. To add the phone's plays, set up Settings › History Sync.";
+        if (sync.Error is { } error)
+            return $"Couldn't sync with GitHub. {error}";
+        if (sync.SyncedAt is not { } at)
+            return "Not synced with GitHub yet.";
+
+        var ago = HistoryTime.Ago(at, _clock.GetUtcNow(), _clock.LocalTimeZone);
+        return ago switch
         {
-            ListeningPeriod.AllTime => "Nothing played yet.",
-            ListeningPeriod.Month => "Nothing played in the last month.",
-            _ => $"Nothing played in the last {ListeningPeriods.Label(period).ToLowerInvariant()}.",
+            "Just now" => "Synced with GitHub just now.",
+            "Yesterday" => "Synced with GitHub yesterday.",
+            _ when char.IsDigit(ago[0]) => $"Synced with GitHub {ago}.",
+            _ => $"Synced with GitHub on {ago}.",
         };
     }
 
-    private static IReadOnlyList<ListeningRow> TopRows(IReadOnlyList<TopEntry> entries, Func<TopEntry, (ListeningKind, Track?)> find)
+    private static IReadOnlyList<ListeningRow> TopRows(IReadOnlyList<HistoryEntry> entries, Func<HistoryEntry, (ListeningKind, Track?)> find)
     {
         var most = entries.Count > 0 ? Math.Max(1, entries.Max(e => e.Plays)) : 1;
         return [.. entries.Select(e =>
         {
             var (kind, track) = find(e);
-            return new ListeningRow(e.Name, Plays(e.Plays), e.Artist, (double)e.Plays / most, kind, track);
+            return new ListeningRow(e.Name, Figure(e), e.Artist, (double)e.Plays / most, kind, track);
         })];
     }
 
-    private ListeningRow MakeRecentRow(RecentPlay play)
+    /// <summary>"312 plays · 1,040 min".</summary>
+    public static string Figure(HistoryEntry e) =>
+        $"{(e.Plays == 1 ? "1 play" : $"{e.Plays:N0} plays")} · {e.Minutes:N0} min";
+
+    private ListeningRow MakeRecentRow(Listen play, DateTimeOffset now)
     {
-        var detail = string.IsNullOrWhiteSpace(play.Album) ? play.Artist : $"{play.Artist} · {play.Album}";
-        var when = ListeningTime.Ago(play, _clock.GetUtcNow(), _clock.LocalTimeZone);
-        return new ListeningRow(play.Track, when, detail, null, ListeningKind.Song, _match.Song(play.Artist, play.Track));
+        var detail = play.Album.Length == 0 ? play.Artist : $"{play.Artist} · {play.Album}";
+        if (play.Device == PhoneDevice)
+            detail = detail.Length == 0 ? "Phone" : $"{detail} · Phone";
+
+        var when = HistoryTime.Ago(play.StartedAt, now, _clock.LocalTimeZone);
+        return new ListeningRow(play.Title, when, detail, null, ListeningKind.Song, _match.Song(play.Artist, play.Title));
     }
 
-    private IReadOnlyList<StatTile> MakeTiles(ListenerProfile p)
-    {
-        List<StatTile> tiles = [new($"{p.Scrobbles:N0}", "Scrobbles")];
-        if (p.Registered is { } joined)
-            tiles.Add(new(ListeningTime.Month(joined, _clock.LocalTimeZone), "Scrobbling since"));
-        if (p.Artists is { } artists)
-            tiles.Add(new($"{artists:N0}", "Artists"));
-        if (p.Albums is { } albums)
-            tiles.Add(new($"{albums:N0}", "Albums"));
-        if (p.Tracks is { } tracks)
-            tiles.Add(new($"{tracks:N0}", "Tracks"));
-        return tiles;
-    }
-
-    private static string Plays(long n) => n == 1 ? "1 play" : $"{n:N0} plays";
-
-    public void Dispose()
-    {
-        _closing.Cancel();
-        _closing.Dispose();
-    }
+    public void Dispose() => _closed = true;
 }
 
 /// <summary>One word on the period switch. Choosing it asks the window's model for that period.</summary>
-public sealed partial class PeriodChoice(ListeningHistoryViewModel owner, ListeningPeriod period, bool isSelected) : ObservableObject
+public sealed partial class PeriodChoice(ListeningHistoryViewModel owner, HistoryPeriod period, bool isSelected) : ObservableObject
 {
-    public ListeningPeriod Period { get; } = period;
-    public string Label { get; } = ListeningPeriods.Label(period);
+    public HistoryPeriod Period { get; } = period;
+    public string Label { get; } = HistoryPeriods.Label(period);
 
     [ObservableProperty]
     private bool _isSelected = isSelected;

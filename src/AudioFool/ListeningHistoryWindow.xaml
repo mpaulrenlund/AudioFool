@@ -19,8 +19,6 @@
         Statistics' own, restated; only the period switch is new.
     -->
     <ui:FluentWindow.Resources>
-        <Style TargetType="Hyperlink" BasedOn="{StaticResource theme.link}" />
-
         <Style x:Key="SectionHeader" TargetType="TextBlock" BasedOn="{StaticResource type.panelHeader}">
             <Setter Property="fmt:LetterSpacing.Em" Value="{DynamicResource type.panelHeader.letterSpacingEm}" />
             <Setter Property="HorizontalAlignment" Value="Left" />
@@ -193,21 +191,6 @@
                       Focusable="False">
             <StackPanel Margin="{theme:Thickness X=dialog.paddingX, Top=dialog.paddingTop}">
 
-                <!-- Not connected: say so and lead to the Last.fm window. -->
-                <TextBlock x:Name="NotConnectedText" Style="{StaticResource Body}"
-                           Margin="{theme:Thickness Bottom=statistics.summaryGap}"
-                           Visibility="{Binding IsNotConnected, Converter={StaticResource BoolToVisibility}}">
-                    AudioFool isn't connected to Last.fm, so there is no listening history to show.
-                    <Hyperlink Click="OpenLastFm_Click">Connect in the Last.fm window</Hyperlink>
-                </TextBlock>
-
-                <!-- Loading, or why it couldn't. No colour, like a dialog's error line. -->
-                <TextBlock x:Name="MessageText" Text="{Binding Message}" Style="{StaticResource Body}"
-                           Foreground="{DynamicResource color.text.heading}"
-                           FontWeight="{DynamicResource dialog.emphasisWeight.fontWeight}"
-                           Margin="{theme:Thickness Bottom=statistics.summaryGap}"
-                           Visibility="{Binding ShowsMessage, Converter={StaticResource BoolToVisibility}}" />
-
                 <StackPanel Visibility="{Binding IsLoaded, Converter={StaticResource BoolToVisibility}}">
                     <!-- headline figures -->
                     <ItemsControl x:Name="Tiles" ItemsSource="{Binding Tiles}" Focusable="False"
@@ -233,7 +216,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <!-- The period the three top lists cover. -->
+                    <!-- The period the tiles and the three top lists cover (the tiles since 2026-12-02). -->
                     <ItemsControl x:Name="PeriodSwitch" ItemsSource="{Binding Periods}" Focusable="False"
                                   Margin="{theme:Thickness Bottom=statistics.sectionGap}">
                         <ItemsControl.ItemsPanel>
@@ -314,8 +297,21 @@
         </ScrollViewer>
 
         <Grid Grid.Row="2" Margin="{theme:Thickness X=dialog.paddingX, Bottom=dialog.paddingBottom}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- The sync with the phone (2026-12-02): set up or not, when, or why
+                 not. Grey fine print, no colour, like the dialogs' notes. -->
+            <TextBlock x:Name="SyncText" Grid.Column="0" Text="{Binding SyncText}"
+                       Style="{DynamicResource type.albumMeta}"
+                       TextWrapping="Wrap" TextTrimming="None"
+                       VerticalAlignment="Center"
+                       Margin="{theme:Thickness Right=statistics.columnGap}" />
+
             <!-- Not IsDefault: Enter belongs to whichever row has focus. -->
-            <Button x:Name="CloseButton" HorizontalAlignment="Right" Content="Close" IsCancel="True"
+            <Button x:Name="CloseButton" Grid.Column="1" Content="Close" IsCancel="True"
                     Style="{StaticResource theme.dialogButton}"
                     Click="Close_Click" />
         </Grid>

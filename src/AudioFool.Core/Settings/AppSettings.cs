@@ -137,28 +137,15 @@ public sealed class AppSettings
     public string? FanartTvApiKey { get; set; }
 
     /// <summary>
-    /// The user's own Last.fm API account (Last.fm issues one per application),
-    /// entered in the Last.fm window. Kept after disconnecting so reconnecting
-    /// is one click.
+    /// The private GitHub repository ("owner/name") Listening History syncs the
+    /// desktop's and the phone's listens through (2026-12-02). Null: listens are
+    /// recorded here only.
     /// </summary>
-    public string? LastFmApiKey { get; set; }
+    public string? HistoryRepo { get; set; }
 
-    /// <summary>Encrypted in the file (<see cref="ProtectedStringConverter"/>, session 71).</summary>
+    /// <summary>A fine-grained GitHub token for <see cref="HistoryRepo"/> alone (Contents: read and write). Encrypted in the file (<see cref="ProtectedStringConverter"/>).</summary>
     [JsonConverter(typeof(ProtectedStringConverter))]
-    public string? LastFmApiSecret { get; set; }
-
-    /// <summary>
-    /// The session from the browser approval. It does not expire; the user can
-    /// revoke it on last.fm. It grants scrobbling, not the password. Encrypted in
-    /// the file, as the secret is.
-    /// </summary>
-    [JsonConverter(typeof(ProtectedStringConverter))]
-    public string? LastFmSessionKey { get; set; }
-
-    public string? LastFmUserName { get; set; }
-
-    /// <summary>Scrobbling while connected. Off pauses it without disconnecting.</summary>
-    public bool LastFmScrobbling { get; set; } = true;
+    public string? HistoryToken { get; set; }
 
     [JsonIgnore]
     public static string SettingsDirectory { get; } = Path.Combine(
@@ -184,7 +171,7 @@ public sealed class AppSettings
     /// True when settings.json is there but could be read neither as it is nor
     /// from its backup: this session runs on defaults (or the backup), and
     /// <see cref="Save"/> does nothing, so the real file is still there next time.
-    /// Saving would have replaced the music folders and the Last.fm login with
+    /// Saving would have replaced the music folders and the sync token with
     /// defaults, and the next scan would then drop every track in those folders.
     /// </summary>
     [JsonIgnore]
@@ -349,7 +336,7 @@ public sealed record LastPlayedTrack(string FilePath, string Artist, string Albu
 /// app saved a "Theme" of its own ("Dark", "Vista", "PS1"), and an old settings.json
 /// can still carry one. A strict enum reader throws on "Vista", and
 /// <see cref="AppSettings.Load"/> would then start from defaults: the music folders
-/// and the Last.fm session would be gone at the next save. So anything other than
+/// and the sync token would be gone at the next save. So anything other than
 /// "Light" or "Dark" - another name, a number, null, an object - reads as
 /// <see cref="AppSettings.DefaultTheme"/>.
 /// </summary>

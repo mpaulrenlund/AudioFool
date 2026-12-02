@@ -50,9 +50,11 @@ with nothing else in the way.
   which runs about 200 ms ahead (the audio waiting in the device). At a gapless join the
   title and cover change when the new song reaches the speakers; a seek still shows its
   target straight away.
-- [Last.fm scrobbling](#lastfm-scrobbling), with plays kept offline until they can be sent.
+- [Listening History](#listening-history): plays and minutes from this PC and the phone, by period.
 - [What Genius says about a song](#genius): its write-up, questions and answers,
   explanations of the lyrics, credits and listeners' comments.
+- [A song's lyrics](#lyrics), with the line being sung lit as it plays; click a line
+  to jump there.
 - Optional [bit-perfect output](#output-modes) — exclusive WASAPI at the source's own
   sample rate, with DSD-over-PCM passthrough for DACs that support it.
 
@@ -268,7 +270,7 @@ scan runs (tags, a cover) is kept when the scan finishes.
 
 ### The settings file
 
-`%APPDATA%\AudioFool\settings.json` holds the music folders and the Last.fm login.
+`%APPDATA%\AudioFool\settings.json` holds the music folders and the History Sync token.
 Each save is written beside it first and then swapped in, and the one before is kept
 as `settings.json.bak`. A damaged file is moved aside as
 `settings.unreadable-<time>.json` and the backup is used. If the file is there but
@@ -344,7 +346,22 @@ These only apply when AudioFool has focus:
 | **Ctrl+H** | [Find and Replace](#find-and-replace) |
 | **Ctrl+Q** | Analyze the selected song, or the playing one if no song is selected |
 | **Ctrl+G** | [Genius](#genius) for the selected song, or the playing one if no song is selected |
+| **Ctrl+K** | [Lyrics](#lyrics) for the selected song, or the playing one if no song is selected |
 | **Ctrl+D** | Album-art viewer for the playing album, or the selected album if nothing is playing; Ctrl+D again closes it |
+| **+ / −** (in the album-art viewer) | Zoom in / out at the centre of the cover. **0** shows the whole cover again. Ctrl may be held too, as in a browser |
+
+**Zooming the album-art viewer.** The mouse wheel zooms in and out at the pointer,
+and so should a touchpad pinch (Windows sends it as the wheel with Ctrl). A zoomed
+cover can be dragged around with the left button: the pointer is an open hand over it,
+and closes while you drag. The two hands are AudioFool's own (Windows has no grab
+pointers), white with a black outline like Windows' default pointers, sized to your
+pointer size and each monitor's scaling; they don't follow Windows' black or coloured
+pointer styles. The viewer opens on the whole cover, which is also as far out
+as it goes; the far end is 400% of the file's own pixels. The window keeps its size:
+the cover zooms inside its frame. While zoomed, the caption under the cover adds the
+zoom level ("3000 × 3000 · JPG · 250%"). The viewer loads a copy at most 2,000 px
+wide; zoomed past what that copy holds, it decodes the file at its own size (once, and
+only for that window). Double-click, Escape and Ctrl+D still close it.
 
 Space is left to the text while you type in the search box or edit a cell, and to
 the name while you type to jump in Artists or Albums ("pink floyd"); otherwise it is
@@ -466,74 +483,69 @@ status bar says which, for the session.
 
 ---
 
-## Last.fm scrobbling
+## Listening History
 
-Logo menu → Settings → **Last.fm…** connects AudioFool to your Last.fm profile.
+AudioFool keeps its own record of what you listen to, on this PC and, with the phone
+app, on the phone, and adds the two together. It replaced Last.fm on 2026-12-02, after
+Last.fm started charging (Pro) to read your history back.
 
-1. Last.fm gives every application its own API account. Create one at
-   [last.fm/api/account/create](https://www.last.fm/api/account/create). Any name and
-   description will do, and the callback URL can stay empty.
-2. Paste its **API key** and **shared secret** into the Last.fm window and click
-   **Connect** (or press Enter). The secret shows as dots, so a screenshot of the window
-   doesn't carry it.
-3. Last.fm opens in your browser. Approve AudioFool there, and the window notices by
-   itself within a few seconds. Your password is only ever typed into last.fm.
+Logo menu → **Listening History** (or **Ctrl+Y**) shows it, laid out like Statistics:
 
-Once connected, AudioFool sends **now playing** when a track starts and a
-**scrobble** once it has played for half its length or four minutes, whichever comes
-first. Tracks of 30 seconds or less are not scrobbled, and neither are tracks with no
-title or artist tag (a file name makes a poor scrobble). The artist is the track's
-Artist tag; Album Artist is sent in its own field, which is how Last.fm files
-compilations and features.
+- **A period switch**: Last Week, Last Month, Last 3 Months (the last 7, 30 and 90
+  days), Year to Date, Last Year (the previous calendar year) or All Time. It opens on
+  Year to Date.
+- **Tiles** for the period: plays, minutes, and how many artists, albums and songs you
+  played.
+- **TOP ARTISTS, TOP ALBUMS, TOP TRACKS**: ten each for the period, as "312 plays ·
+  1,040 min", with bars measured by plays against the first.
+- **RECENTLY PLAYED**: the last 20 plays, newest first, whatever the period; plays from
+  the phone end in "· Phone".
+- **The line beside Close** says whether the phone's plays are included and when they
+  were last fetched.
 
-- **Only listening counts.** Seeking forward, pausing or the PC sleeping adds nothing.
-  Going back to the start of a track (Previous in its first 3 s, or a Repeat One loop)
-  is a new play.
-- **Offline plays are kept.** Anything that can't be sent waits in
-  `%LOCALAPPDATA%\AudioFool\scrobbles.json` (saved as the playlists are, with a `.bak`)
-  and goes out later, retried from one minute up to every half hour. Last.fm refuses scrobbles more than two weeks old, so older
-  ones are dropped.
-- **The status bar shows the state** left of Bit-Perfect once connected. The label
-  is **Last.fm** while scrobbling, **Last.fm: off** when switched off,
-  **Last.fm: 3 waiting** when sending has failed and plays are queued, and
-  **Last.fm: reconnect** when Last.fm rejects the session. Click it to open the
-  Last.fm window.
-- **Scrobble what I play** turns it off without disconnecting. Plays made while it is
-  off are not recorded, not even for later.
-- **Disconnect** forgets the session in AudioFool. To withdraw access on Last.fm's side
-  as well, remove AudioFool on your
-  [applications page](https://www.last.fm/settings/applications).
-
-The key, secret and session are stored in `settings.json`, the secret and session
-encrypted with Windows' own per-account encryption (DPAPI): a copy of the file is no
-use on another PC or to another Windows account. On another PC, or if those values
-are damaged, Last.fm asks you to connect again. The session key allows scrobbling but
-does not reveal your password.
-
-### Listening History
-
-Logo menu → **Listening History** (or **Ctrl+Y**) shows what you've played, as Last.fm
-has it. It is laid out like Statistics:
-
-- **Tiles**: your total scrobbles, the month you started, and how many artists, albums
-  and tracks you've played.
-- **A period switch**: 7 Days, 1 Month, 3 Months, 6 Months, 12 Months or All Time. It
-  opens on 12 Months. Each period is fetched once while the window is open, so going
-  back to one is instant.
-- **TOP ARTISTS, TOP ALBUMS, TOP TRACKS**: ten each for the period, with play counts
-  and bars measured against the first.
-- **RECENTLY PLAYED**: the last 20 plays, newest first, with what's playing now at the
-  top.
+**What counts.** A song is a **play** after a minute of listening, or, if it is shorter
+than that, when heard to its end. **Minutes** count every second heard, including songs
+skipped before the minute. Only listening counts: seeking forward, pausing or the PC
+sleeping adds nothing, and going back to the start of a song (Previous in its first
+3 s, or a Repeat One loop) begins a new listen. A song with no title tag goes by its
+file name.
 
 **A click on a row goes to it** in the library and closes the window: an artist, an
 album, or a song selected in its album. Only rows the library holds can be clicked
 (ticked folders only). Names are matched loosely (case, accents, punctuation and "&"
-don't matter, nor a trailing "(Remastered)"), because Last.fm sometimes corrects
-names; a row that still doesn't match can't be clicked.
+don't matter, nor a trailing "(Remastered)"), because the phone's tags or an edit since
+may spell them differently; a row that still doesn't match can't be clicked.
 
-It reads with your API key and user name only, so it works whether or not scrobbling
-is switched on. Nothing is saved. Not connected, it says so and links to the Last.fm
-window; offline, it says Last.fm couldn't be reached.
+**Your Last.fm history is in it too** (imported 2026-12-02, 13,220 plays from 7 Dec 2025):
+every scrobble counts as a play, but Last.fm kept no listening time, so those minutes
+are estimated from each song's length. `tools/lastfm-import` and
+`docs/listening-history.md` say how to import a newer export.
+
+The record is kept in `%LOCALAPPDATA%\AudioFool\listens\`, one file per device and
+month (`desktop-2026-12.json`), saved as the playlists are, with a `.bak`. A song in
+progress is saved every 30 seconds of listening.
+
+### History Sync
+
+Logo menu → Settings → **History Sync…** sets up the sharing with the phone, through a
+private GitHub repository of yours:
+
+1. Make a private repository on GitHub (any name, e.g. `audiofool-listens`).
+2. Make a fine-grained token on GitHub for that repository alone, with **Contents** set
+   to **Read and write**.
+3. Enter the repository (`owner/name`, or paste its address) and the token, and click
+   **Save and Sync**. The token shows as dots.
+
+AudioFool then syncs when it starts, after a play when the last sync is five minutes
+old, when Listening History opens, and when it closes (a few seconds at most). Each
+device writes only its own month files and reads the other's; if both write one at the
+same moment, GitHub refuses the second and the next sync puts them together, so nothing
+is lost. **Stop Syncing** forgets the token here; the repository keeps your listens.
+
+The token is stored in `settings.json`, encrypted with Windows' own per-account
+encryption (DPAPI): a copy of the file is no use on another PC or to another Windows
+account, where History Sync asks for it again. The file format and the sync are written
+down in `docs/listening-history.md`, the contract with the phone app.
 
 ---
 
@@ -665,6 +677,38 @@ It reads the API genius.com builds its own pages from, which needs no account or
 but isn't documented: if Genius changes it, the window says it couldn't load the page,
 and nothing else in AudioFool is affected. If only the comments, the annotations or
 the questions fail, the rest shows with a line saying which were missing.
+
+---
+
+## Lyrics
+
+Right-click a song → **Lyrics…** (or **Ctrl+K** for the selected song, or the playing
+one) opens a window with its lyrics, under the same header as the Genius window: its
+cover, title, artist, album and year. The window stays on that song; right-clicking
+another one with it open switches it.
+
+**While that song is playing**, the line being sung is lit in the seekbar's colour (the
+cover's, as the seekbar) and a little larger; the lines already sung are a lighter grey.
+The list scrolls by itself to keep the lit line about a third of the way down. Scroll it
+yourself and it leaves you alone for three seconds. **Click a line** and the song plays
+from there: it jumps if the song is already playing or paused, and otherwise starts it
+as a double-click would and then jumps.
+
+**Where the lyrics come from**, in this order (the phone's rule):
+
+1. **A .lrc file beside the song** with the same name (`03 Song.flac` → `03 Song.lrc`),
+   as LRCGET and foobar2000 save them. UTF-8, UTF-16 with its mark, or Windows' Western
+   code page.
+2. **The song's tags**: timed lyrics in an ID3v2 SYLT frame, then LYRICS (USLT in MP3s),
+   SYNCEDLYRICS and UNSYNCEDLYRICS, which often hold LRC text. Timed lyrics win over plain
+   ones, whichever of the two holds them.
+3. **[LRCLIB](https://lrclib.net)**, a free, open lyrics database, only when the files
+   have none. It is told the artist, title, album and length. Its answers are kept until
+   AudioFool closes; nothing is saved to disk.
+
+Lyrics without timing are shown as written, with nothing lit, and clicking does
+nothing. A line under the lyrics says where they came from. Nothing is ever written to
+your music or its folder.
 
 ---
 
@@ -927,8 +971,8 @@ stays greyed, as it will be when the next track starts.
 **The end of a queue goes back to its first song.** When the last song of an album (or
 playlist) finishes, the now-playing bar shows the queue's first song at 0:00, with its
 cover, still stopped: Play starts the album again from the top. With shuffle on it is
-still the first song in the album's order. The lists aren't moved, nothing is sent to
-Last.fm, and that first song is what the next launch opens on.
+still the first song in the album's order. The lists aren't moved, nothing is recorded as
+a listen, and that first song is what the next launch opens on.
 
 **A track that is closed and opened again carries on from what you heard**: a save that
 needs the playing file, a change of sound device, Bit-Perfect switched mid-track, the

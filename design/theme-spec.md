@@ -82,7 +82,7 @@ All colors live in the central theme (`theme-tokens.json`). Names below are the 
 
 | Token | Value | Used for |
 |---|---|---|
-| `accent.playback` | `#15786C` | Play/pause icon, seekbar fill, the artist name in the playback bar and the album header (2026-11-12, the user's calls: `accent.blue` until then), now-playing triangle, Last.fm dot, Bit-Perfect "on" dot, search focus ring. In the playback bar the cover's colour stands in for it (§6.7, *Cover colour*) |
+| `accent.playback` | `#15786C` | Play/pause icon, seekbar fill, the artist name in the playback bar and the album header (2026-11-12, the user's calls: `accent.blue` until then), now-playing triangle, Bit-Perfect "on" dot, search focus ring. In the playback bar the cover's colour stands in for it (§6.7, *Cover colour*) |
 | `accent.playbackText` | `#0C5A51` | Now-playing row text; keyboard focus ring |
 | `accent.blue` | `#00519A` | The Genius window's artist name (`type.headerArtist`). Until 2026-11-12 also the playback bar's and the album header's artist names, now `accent.playback` (§6.5, §6.7). Deeper version of PlayStation blue chosen for readability (≈4.7:1). |
 | `accent.like` | `#A8327F` | A liked song's heart in the Like column, filled. The PlayStation Square pink, deepened to stay visible (3.6:1 on a row, 3.1:1 selected, 3.4:1 now playing); the controller's own pink, about `#E5A1C7`, is 1.0–1.2:1 there. Added 2026-10-07 at the user's request. |
@@ -126,11 +126,11 @@ All colors live in the central theme (`theme-tokens.json`). Names below are the 
 
 | Token | Value | Used for |
 |---|---|---|
-| `status.chipBg` | `#C6C3BF` | Refresh, Last.fm, Bit-Perfect buttons |
+| `status.chipBg` | `#C6C3BF` | Refresh, Theme, EQ, Bit-Perfect buttons |
 | `status.chipBorder` | `#9C9995` | Their borders |
 | `status.chipHover` | `#ECE9E5` | Their background on hover (and the filter chip's) |
 | `status.bitPerfectOff` | `#FFDA00` | Bit-Perfect dot when off |
-| `status.bitPerfectOn` | `#15786C` | Bit-Perfect dot when on (same green as Last.fm) |
+| `status.bitPerfectOn` | `#15786C` | Bit-Perfect dot when on (the playback teal) |
 | `status.dotRing` | `rgba(0,0,0,0.25)` | Faint 1 px inner ring on the Bit-Perfect dot so yellow stays visible |
 
 ### Album art
@@ -165,6 +165,7 @@ Font: **Segoe UI Variable Text**, falling back to **Segoe UI**.
 | Now-playing song title | 17 px | 600 | `text.primary` | |
 | Now-playing artist | 14 px | 600 | `accent.playback` | The seekbar's colour: or the cover's, as the seekbar (§6.7, *Cover colour*). `accent.blue` until 2026-11-12 |
 | Now-playing details and format lines | 13 px | 400 | `text.muted` | "MP3 · 320 kbps · 44.1 kHz" / "Lossy" |
+| Lyric line (Lyrics window) | 20 px | 600 | `text.secondary` | Line height 1.3. Sung lines `text.muted`, the line being sung the seekbar's colour; untimed lyrics `text.primary` (§6.10) |
 | Time labels (seekbar) | 12 px | 400 | `text.muted` | Tabular figures |
 | Output readout | 11.5 px | 400 | `text.muted` | |
 | Search text / placeholder | 13 px | 400 | `text.primary` / `text.placeholder` | Placeholder: "Search" |
@@ -179,7 +180,7 @@ Use tabular (fixed-width) figures for track numbers, times, and numeric columns 
 | Element | Radius |
 |---|---|
 | Panels, playback bar, search box | 4 px |
-| Status bar buttons (Refresh, Last.fm, Bit-Perfect) | 4 px |
+| Status bar buttons (Refresh, Theme, EQ, Bit-Perfect) | 4 px |
 | Row highlights (artist, album, song) | 3 px |
 | Slider tracks | fully rounded (3 px on a 6 px track) |
 | Transport buttons | fully round (circles) |
@@ -325,7 +326,8 @@ A panel-styled bar: `panel.bg`, 1 px `panel.border`, 4 px radius, inset top high
 - **Previous's and Next's icons** (for `control.iconNeutral`): only the icons, so their faces and borders are the theme's and Play/Pause still stands out;
 - **Play/Pause's icon** (for `control.playPause`), and in PS2 Dark its **ring and glow** (for `control.playRing` and `shadow.playGlow`, each at its own opacity; clear in PS1, as without a cover; the glow shows only while playing, PS2 Dark spec §7.3);
 - the **seekbar's played part**, the waveform's and the plain groove's (for `slider.seekFill`);
-- outside the bar, the **album header's EQ panel**: its curve, dots and compact shading (for `accent.playback`; 2026-11-16, session 80, the user's call: the playing cover's, so the curve is the seekbar's colour, §6.5).
+- outside the bar, the **album header's EQ panel**: its curve, dots and compact shading (for `accent.playback`; 2026-11-16, session 80, the user's call: the playing cover's, so the curve is the seekbar's colour, §6.5);
+- outside the main window, the **Lyrics window's line being sung** (for `accent.playback`; 2026-11-30, the user's call, as the phone's Lyrics screen: the seekbar's colour). A line is lit only while the window's song is the one playing, so the playing cover is that song's (§6.10).
 
 Nothing else changes: Repeat and Shuffle, the title and the two grey lines, the volume slider, the song table's now-playing row and triangle, and every other window keep the theme's colours. The one other place a cover's colour shows is the album header's artist name, from the header's own cover (§6.5). (The phone also colours Repeat and Shuffle when on, a ring round Play/Pause in Light and the glow at the top; offered, not chosen.)
 
@@ -352,8 +354,7 @@ A single click on the dot or the text opens Statistics, whatever the line says a
 **Library size:** total size of all library files, using **1 GB = 1,024³ bytes** (matches Windows File Explorer), rounded to the nearest whole GB, with a thousands separator above 999 ("1,204 GB"). Recalculate when Refresh runs.
 
 **Right, 10 px apart:**
-- **Last.fm:** 26 px tall chip, 4 px radius, `status.chipBg`/`status.chipBorder`, 7 px `status.lastFmOff` dot + "Last.fm: not connected" or "Last.fm: reconnect". **Shown only when there is no working session** (the user's call); hidden while connected. Clicking it opens the Last.fm window.
-- **Theme:** the same chip, icon only, switching PS1 Light and PS2 Dark (see `ps2-dark/theme-spec.md` §3.1).
+- **Theme:** 26 px tall chip, 4 px radius, `status.chipBg`/`status.chipBorder`, icon only, switching PS1 Light and PS2 Dark (see `ps2-dark/theme-spec.md` §3.1). (A Last.fm chip stood before it until Last.fm was removed, 2026-12-02.)
 - **EQ** (session 79, the user's design): same chip, 7 px dot + "EQ", between Theme and Bit-Perfect. The dot shows state as Bit-Perfect's does: `status.eqOff` when off, `status.eqOn` while a preset plays (the same colours as Bit-Perfect's, so a lit dot reads the same across the bar), with the `status.dotRing`. No On/Off text; the accessible name says "Equalizer: off" or "Equalizer: IER-M9 ChatGPT". A click opens a menu above it in the context-menu style: **Off**, a line, Peace's presets, a line and AudioFool's own folder's (when it has any), a line, **Open EQ Folder…** (a folder icon, as the Libraries menu's Add Folder… has), and **Open Peace…** (an open icon; only when Peace is installed) to edit or add presets; a tick on the one in use, in the box every choice has (WPF-UI's checkable item, as the Libraries menu's folders). Only presets AudioFool plays and that change something are listed. No tooltip; right-click does nothing. **A double-click toggles it** (2026-11-16, session 80, the user's request): on → off; off → the last preset used (remembered across launches, and kept when Off is chosen). The first click opens the menu at once, as a single click does; a second press on the chip within Windows' double-click time closes it and toggles. With no preset used yet a double-click does nothing more than a click; with the last preset's file gone, the status line says "Couldn't find the EQ preset …" and the EQ stays off.
 - **Bit-Perfect:** same chip, 7 px dot + "Bit-Perfect". **No "On"/"Off" text** — the dot shows state: `status.bitPerfectOff` when off, `status.bitPerfectOn` when on, with a faint `status.dotRing`. Screen readers should still announce on/off (toggle-button semantics).
 
@@ -368,6 +369,20 @@ A single click on the dot or the text opens Statistics, whatever the line says a
 - **Liked** always exists and can't be renamed or deleted.
 - **Recently Added** (added 2026-10-07) always exists: every song whose file was created in the last 30 days, from the ticked folders, worked out from the library rather than saved. The Albums panel lists its albums, newest arrival first, each holding only its recent songs; their rows are 82 px (`albums.recentRowHeight`) with three parts: the title (two lines at most, as 6.4), the artist, then "2026 · 12 tracks", the last two in the meta style (the user's request: they come from many artists). The thumbnail stays 56 px, centred; every row in the list is the same height. With no album picked, the Songs panel lists every recent song, album by album in that order and in disc and track order within each, under the playlist header with "Last 30 days" in place of the Modified line and the newest album's cover. Picking an album narrows the table to it under the album header (6.5), "9 of 13 tracks" when only part of it is new; clicking Recently Added's row again shows every song. It can't be renamed, deleted, given a picture, added to, removed from or reordered; # is the track number, edited in place as in an album.
 - Typing a search goes back to Artists.
+
+### 6.10 Lyrics window (added 2026-11-30)
+
+The user's request: "Similar to the Android version of AudioFool … right-clicking on a track, there's a Lyrics row … a new window with the lyrics … highlight the row that is currently being sung … clicking on a lyric jumps to that part of the song". No mockup; the phone's Lyrics screen (its spec §5.5) brought to a window. Sizes in `lyrics.*` and `type.lyricLine`; no new colours.
+
+- **Opening:** right-click a song → **Lyrics…** (Ctrl+K, shown in the menu; for the selected song, or the playing one, as Ctrl+G). The song menu's first four rows are in alphabetical order, **Analyze…, Edit Tags…, Genius…, Lyrics…** (the user's call, the same day); the rest of the menu is unchanged.
+- **The window** is built as the Genius window: not modal, one at a time (another song switches it), as tall as the screen allows, `lyrics.width` (640) wide, Close at the bottom right and Escape closing it, no visible scrollbar. **It stays on the song it was opened for** (the user's call; the phone's follows the song playing). Header: the Genius window's (the cover at `albumHeader.artSize`, the title in `type.headerTitle`, the artist in `type.headerArtist`, "Album · Year").
+- **Lines:** `type.lyricLine` (20/600, line height 1.3), `lyrics.linePaddingX` × `lyrics.linePaddingY` round each, the words lined up with the header's text. A break between verses, or a timed pause, is `lyrics.breakHeight` of space. Untimed lyrics: every line `text.primary`, as written, nothing lit, not clickable.
+- **While its song is the one playing** (timed lyrics): the line being sung is in the seekbar's colour (§6.7, *Cover colour*: the playing cover's, `accent.playback` without one) and drawn `lyrics.currentScale` (1.06) times larger from its left edge, over `lyrics.changeMs`; sung lines `text.muted`, lines to come `text.secondary`. Every line is laid out narrow enough to grow, so none rewraps when lit. Nothing is lit before the first line, through a timed pause, or while another song (or none) plays: then every line is `text.secondary`. The line is read from what the speakers play (as the seekbar), every `lyrics.tickMs`.
+- **Following:** the list glides to keep the lit line `lyrics.anchor` (0.3) of the way down (it can't go past its ends); the wheel, a touchpad or the keys stop that for `lyrics.followAgainMs` (3 s).
+- **A click on a timed line** plays the song from there: a seek when it is the song loaded (playing or paused), otherwise it starts as a double-click would, with the shown list after it, then jumps (the user's call). Hover and press show Statistics' row wash and selection grey (`radius.row`).
+- **Under the lyrics:** where they came from, in `type.timeLabel`, `lyrics.sourceTop` below: "Timed lyrics from the song's .lrc file", "Lyrics from the song's tags, without timing", "Timed lyrics from LRCLIB".
+- **Instead of lyrics**, a line as the Genius window's message: "Looking for lyrics…", "No lyrics found for this song.", "LRCLIB lists this song as an instrumental.", or "Couldn't look up the lyrics." with the reason under it and a **Try again** link.
+- **Where they come from** (the phone's rule): the song's .lrc file beside it; then its tags (an ID3v2 SYLT frame in milliseconds, then USLT, LYRICS, SYNCEDLYRICS, UNSYNCEDLYRICS), timed over plain; then LRCLIB (lrclib.net, no key), told the artist, title, album and length, only when the files have none. Read-only: nothing is written to the music, its folder or the library cache.
 
 ---
 

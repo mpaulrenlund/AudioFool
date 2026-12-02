@@ -463,6 +463,9 @@ internal static partial class Program
         if (which == "genius")
             return RunGenius(main, outPath, w, scale);
 
+        if (which == "lyrics")
+            return RunLyrics(main, outPath, w, h, scale);
+
         if (which == "headeraccent")
             return RunHeaderAccent(main, vm, outPath, w, h, scale);
 
@@ -553,46 +556,6 @@ internal static partial class Program
             else if (File.Exists(AppSettings.SettingsPath))
                 File.Delete(AppSettings.SettingsPath);
             return result;
-        }
-
-        // --lastfm scrobbling|off|failing|reconnect: the status-bar indicator.
-        // The view model's own scrobbler reads the real queue file, so it is
-        // swapped for one with a scratch queue and a canned HTTP answer.
-        if (Arg(args, "--lastfm") is { } lfmState)
-        {
-            var answer = lfmState switch
-            {
-                "failing" => (System.Net.HttpStatusCode.ServiceUnavailable, """{"error":11,"message":"Service offline."}"""),
-                "reconnect" => (System.Net.HttpStatusCode.Forbidden, """{"error":9,"message":"Invalid session key - Please re-authenticate"}"""),
-                _ => (System.Net.HttpStatusCode.OK, "{}"),
-            };
-            var http = new System.Net.Http.HttpClient(new CannedHandler(answer));
-            var queue = AudioFool.Core.Scrobbling.ScrobbleQueue.Load(
-                Path.Combine(Path.GetTempPath(), "ThemeLabLastFm", Guid.NewGuid().ToString("N"), "q.json"), DateTimeOffset.UtcNow);
-            if (lfmState is "failing" or "reconnect")
-                for (var i = 0; i < 3; i++)
-                    queue.Add(new AudioFool.Core.Scrobbling.ScrobbleEntry
-                    {
-                        Artist = "Rush", Track = $"Track {i}", Timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                    });
-            var swapped = new AudioFool.Core.Scrobbling.LastFmScrobbler(queue, null,
-                (k, s) => new AudioFool.Core.Scrobbling.LastFmApi(k, s, http));
-
-            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-            typeof(MainViewModel).GetField("_scrobbler", flags)!.SetValue(vm, swapped);
-            var refresh = typeof(MainViewModel).GetMethod("RefreshLastFmIndicator", flags)!;
-
-            swapped.Connect("key", "secret", new AudioFool.Core.Scrobbling.LastFmSession("marcusrenlund", "sk"));
-            if (lfmState == "off")
-                swapped.Enabled = false;
-            var until = DateTime.UtcNow.AddSeconds(3);
-            while (DateTime.UtcNow < until && queue.Count > 0 && swapped.LastError is null)
-                Settle(50);
-
-            refresh.Invoke(vm, null);
-            Settle(200);
-            Console.WriteLine($"lastfm indicator: state={vm.LastFmState} shown={vm.IsLastFmShown} "
-                + $"label='{vm.LastFmLabel}' helptext='{vm.LastFmHelpText}'");
         }
 
         // --clickartists N: click the Artists header N times (default once)
@@ -1812,6 +1775,9 @@ internal static partial class Program
         if (which == "intro")
             return RunIntro(main, outPath, w, h, scale);
 
+        if (which == "artzoom")
+            return RunArtZoom(main, outPath, scale);
+
         if (which == "artview")
         {
             // --window artview --album "<title>": the art viewer's caption for a
@@ -2301,76 +2267,56 @@ internal static partial class Program
                 Console.WriteLine($"  cover frame at {p.X:0.#},{p.Y:0.#} size {frame.ActualWidth:0.#}  border {frame.BorderBrush}  selected={item.IsSelected}");
             }
         }
-        else if (which == "lastfm")
+        else if (which == "historysync")
         {
-            // --window lastfm --state setup|waiting|connected|failing|rejected.
-            // A scratch queue and a fake HTTP handler: nothing reaches Last.fm,
-            // and the throwaway settings above are never saved.
-            var state = Arg(args, "--state") ?? "setup";
-            var queuePath = Path.Combine(Path.GetTempPath(), "ThemeLabLastFm", Guid.NewGuid().ToString("N"), "scrobbles.json");
-            var queue = AudioFool.Core.Scrobbling.ScrobbleQueue.Load(queuePath, DateTimeOffset.UtcNow);
-            var answer = state switch
+            // --window historysync --state off|synced|failing|syncing (2026-12-02).
+            // A made-up sync and the throwaway settings above: nothing reaches GitHub.
+            var state = Arg(args, "--state") ?? "off";
+            var clock = new HistorySyncClock(new DateTimeOffset(2026, 12, 2, 20, 0, 0, TimeSpan.Zero));
+            var sync = new LabSync
             {
-                "failing" => (System.Net.HttpStatusCode.ServiceUnavailable, """{"error":16,"message":"The service is temporarily unavailable, please try again."}"""),
-                "rejected" => (System.Net.HttpStatusCode.Forbidden, """{"error":9,"message":"Invalid session key - Please re-authenticate"}"""),
-                _ => (System.Net.HttpStatusCode.OK, "{}"),
+                IsSetUp = state != "off",
+                SyncedAt = state == "synced" ? clock.GetUtcNow().AddMinutes(-12) : null,
+                Error = state == "failing" ? "GitHub didn't accept the token. It may have expired: make a new one." : null,
             };
-            var http = new System.Net.Http.HttpClient(new CannedHandler(answer));
-            var scrobbler = new AudioFool.Core.Scrobbling.LastFmScrobbler(queue, null,
-                (k, s) => new AudioFool.Core.Scrobbling.LastFmApi(k, s, http));
-
-            if (state is "failing" or "rejected")
-                for (var i = 0; i < 3; i++)
-                    queue.Add(new AudioFool.Core.Scrobbling.ScrobbleEntry
-                    {
-                        Artist = "Rush", Track = $"Track {i}", Timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                    });
-
-            if (state is not ("setup" or "waiting"))
+            if (state != "off")
             {
-                settings.LastFmApiKey = "0123456789abcdef0123456789abcdef";
-                settings.LastFmApiSecret = "fedcba9876543210fedcba9876543210";
-                scrobbler.Connect(settings.LastFmApiKey, settings.LastFmApiSecret,
-                    new AudioFool.Core.Scrobbling.LastFmSession("marcusrenlund", "sk"));
-                var until = DateTime.UtcNow.AddSeconds(3);
-                while (DateTime.UtcNow < until && scrobbler.Pending > 0 && scrobbler.LastError is null)
-                    Settle(50);
+                settings.HistoryRepo = "marcusrenlund/audiofool-listens";
+                settings.HistoryToken = "github_pat_0123456789abcdef";
             }
 
-            var lfmVm = new LastFmViewModel(scrobbler, settings);
-            if (state == "waiting")
+            var syncVm = new HistorySyncViewModel(settings, sync, () => { }, clock);
+            if (state == "syncing")
             {
-                lfmVm.ApiKey = "0123456789abcdef0123456789abcdef";
-                lfmVm.ApiSecret = "fedcba9876543210fedcba9876543210";
-                lfmVm.IsWaitingForApproval = true;
+                syncVm.IsSyncing = true;
+                syncVm.Status = "Syncing with GitHub…";
             }
 
-            Console.WriteLine($"lastfm {state}: setup={lfmVm.ShowsSetup} connected={lfmVm.ShowsConnected} "
-                + $"pending={scrobbler.Pending} reconnect={scrobbler.NeedsReconnect} canConnect={lfmVm.ConnectCommand.CanExecute(null)}");
-            Console.WriteLine($"  {lfmVm.ConnectedAs} | {lfmVm.QueueStatus} | error={lfmVm.Error}");
+            Console.WriteLine($"historysync {state}: setUp={syncVm.IsSetUp} status='{syncVm.Status}' error='{syncVm.Error}' "
+                + $"canSave={syncVm.SaveAndSyncCommand.CanExecute(null)} canStop={syncVm.StopSyncingCommand.CanExecute(null)}");
 
-            var dialog = new LastFmWindow(lfmVm, main);
+            var dialog = new HistorySyncWindow(syncVm, main);
             dialog.ApplyTemplate();
             var root = (FrameworkElement)dialog.Content;
             root.Measure(new Size(w, double.PositiveInfinity));
             var height = Math.Ceiling(root.DesiredSize.Height);
             root.Arrange(new Rect(0, 0, w, height));
             root.UpdateLayout();
-            var lfmBar = Descendants<Wpf.Ui.Controls.TitleBar>(root).First();
-            RaiseLoaded(lfmBar);
+            var syncBar = Descendants<Wpf.Ui.Controls.TitleBar>(root).First();
+            RaiseLoaded(syncBar);
             Settle(400);
             Save(root, outPath, w, height, scale);
             Console.WriteLine($"  size {w}x{height}");
-            PrintTitleBar(lfmBar, root);
+            PrintTitleBar(syncBar, root);
             foreach (var b in Descendants<System.Windows.Controls.Button>(root).Where(b => b.Visibility == Visibility.Visible && b.ActualWidth > 0 && b is not Wpf.Ui.Controls.TitleBarButton))
             {
                 var p = b.TranslatePoint(new Point(0, 0), root);
                 Console.WriteLine($"  button '{b.Content}' at {p.X:0.#},{p.Y:0.#} size {b.ActualWidth:0.#}x{b.ActualHeight:0.#} weight {b.FontWeight} enabled={b.IsEnabled}");
             }
-            foreach (var t in Descendants<System.Windows.Controls.TextBox>(root).Where(t => t.ActualWidth > 0))
+            foreach (var t in Descendants<System.Windows.Controls.Control>(root).Where(t => t is System.Windows.Controls.TextBox or Wpf.Ui.Controls.PasswordBox && t.ActualWidth > 0))
             {
                 var p = t.TranslatePoint(new Point(0, 0), root);
-                Console.WriteLine($"  textbox {t.Name} at {p.X:0.#},{p.Y:0.#} size {t.ActualWidth:0.#}x{t.ActualHeight:0.#} enabled={t.IsEnabled}");
+                Console.WriteLine($"  field {t.Name} at {p.X:0.#},{p.Y:0.#} size {t.ActualWidth:0.#}x{t.ActualHeight:0.#} enabled={t.IsEnabled}");
             }
         }
         else if (which == "analysis")
@@ -3191,7 +3137,7 @@ internal static partial class Program
         Console.WriteLine($"  line: {Text(Named<System.Windows.Controls.TextBlock>("StatusLine"))}");
         var describe = typeof(MainViewModel).GetMethod("DescribeLibrary", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
         Console.WriteLine($"  library totals: '{describe.Invoke(main.DataContext, null)}'");
-        foreach (var name in new[] { "LastFmIndicator", "BitPerfectToggle" })
+        foreach (var name in new[] { "BitPerfectToggle" })
         {
             var chip = Named<System.Windows.Controls.Control>(name);
             var dot = Descendants(chip).OfType<System.Windows.Shapes.Ellipse>().FirstOrDefault();
@@ -6479,7 +6425,7 @@ internal static partial class Program
     /// --window queue: plays the scratch album on the real engine, silently
     /// (shared mode, volume 0, and the fixtures are silence anyway), edits tracks
     /// while they wait in the queue, and prints what the now-playing bar, the
-    /// window title and the scrobbler get as each comes up - once through a
+    /// window title and the listen recorder get as each comes up - once through a
     /// gapless handover and once through Next.
     /// </summary>
     /// <summary>
@@ -6960,15 +6906,15 @@ internal static partial class Program
     {
         var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
 
-        // Not connected, and on a scratch queue: nothing can reach the real
-        // scrobbles.json or Last.fm. TrackStarted still runs, so the tracker's
-        // copy of the track can be read back.
-        var scrobbler = new AudioFool.Core.Scrobbling.LastFmScrobbler(
-            AudioFool.Core.Scrobbling.ScrobbleQueue.Load(
-                Path.Combine(_scratchDir!, "scrobbles.json"), DateTimeOffset.UtcNow));
-        typeof(MainViewModel).GetField("_scrobbler", flags)!.SetValue(vm, scrobbler);
-        var tracker = (AudioFool.Core.Scrobbling.PlayTracker)typeof(AudioFool.Core.Scrobbling.LastFmScrobbler)
-            .GetField("_tracker", flags)!.GetValue(scrobbler)!;
+        // A listen recorder on a scratch folder: nothing reaches the real
+        // listens. TrackStarted still runs, so the tracker's copy of the track
+        // can be read back.
+        var listens = AudioFool.Core.History.ListenLog.Load(Path.Combine(_scratchDir!, "listens"), DateTime.UtcNow);
+        var recorder = new AudioFool.Core.History.ListenRecorder(listens, "desktop");
+        typeof(MainViewModel).GetField("_listens", flags)!.SetValue(vm, listens);
+        typeof(MainViewModel).GetField("_recorder", flags)!.SetValue(vm, recorder);
+        var tracker = (AudioFool.Core.History.ListenTracker)typeof(AudioFool.Core.History.ListenRecorder)
+            .GetField("_tracker", flags)!.GetValue(recorder)!;
 
         vm.Volume = 0;
 
@@ -7005,7 +6951,7 @@ internal static partial class Program
                      && vm.WindowTitle == $"{expectArtist} · {expectTitle}"
                      && tracker.Current?.Title == expectTitle && tracker.Current?.Artist == expectArtist;
             Log($"{how} -> {file}: arrived={arrived} title='{p?.Title}' artist='{p?.Artist}' window='{vm.WindowTitle}' "
-                + $"scrobbler='{tracker.Current?.Artist} / {tracker.Current?.Title}' note={ReferenceEquals(p, row)} "
+                + $"recorder='{tracker.Current?.Artist} / {tracker.Current?.Title}' note={ReferenceEquals(p, row)} "
                 + $"engine='{engine.CurrentTrack?.Title}' {(ok ? "OK" : "STALE")}");
         }
 
@@ -7035,12 +6981,12 @@ internal static partial class Program
         // And a gapless handover into the MP3, whose artist changed.
         Report("gapless", "04", "Four", "Edited Artist");
 
-        // Edit the track that is playing: the bar and the scrobbler both follow.
+        // Edit the track that is playing: the bar and the recorder both follow.
         engine.Pause();
         Await(vm.ApplyInlineEditAsync(Row("04"), AudioFool.Core.Library.InlineField.Title, "Four Edited"));
         var playingOk = vm.NowPlaying?.Title == "Four Edited" && tracker.Current?.Title == "Four Edited"
                         && tracker.Current?.Artist == "Edited Artist" && ReferenceEquals(vm.NowPlaying, Row("04"));
-        Log($"playing edit -> 04: title='{vm.NowPlaying?.Title}' scrobbler='{tracker.Current?.Artist} / {tracker.Current?.Title}' "
+        Log($"playing edit -> 04: title='{vm.NowPlaying?.Title}' recorder='{tracker.Current?.Artist} / {tracker.Current?.Title}' "
             + $"{(playingOk ? "OK" : "STALE")}");
 
         // A save that would grow the paused playing file goes through while the
@@ -8097,9 +8043,29 @@ internal static partial class Program
     }
 }
 
-/// <summary>Answers every request with the same status and body, for --window lastfm.</summary>
-internal sealed class CannedHandler((System.Net.HttpStatusCode Status, string Body) answer) : System.Net.Http.HttpMessageHandler
+/// <summary>A made-up sync for --window historysync and --window listening: says what it is told, reaches nothing.</summary>
+internal sealed class LabSync : IHistorySync
 {
-    protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken ct) =>
-        Task.FromResult(new System.Net.Http.HttpResponseMessage(answer.Status) { Content = new System.Net.Http.StringContent(answer.Body) });
+    public bool IsSetUp { get; set; }
+    public bool IsSyncing { get; set; }
+    public DateTimeOffset? SyncedAt { get; set; }
+    public string? Error { get; set; }
+    public int Calls { get; private set; }
+
+    /// <summary>Run by <see cref="SyncAsync"/>, as a sync bringing listens in.</summary>
+    public Action? OnSync { get; set; }
+
+    public Task SyncAsync()
+    {
+        Calls++;
+        OnSync?.Invoke();
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>A fixed time in UTC, for the History windows' "12 min ago" and "Last synced at".</summary>
+internal sealed class HistorySyncClock(DateTimeOffset now) : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() => now;
+    public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
 }

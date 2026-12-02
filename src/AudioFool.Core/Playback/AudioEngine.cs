@@ -247,7 +247,7 @@ public sealed class AudioEngine : IFileHolder, IDisposable
     /// and reopened on the rewritten file. The playing track stops (paused
     /// stays paused), and comes back at the position it was at, faded in so it
     /// doesn't click. Nothing is announced: to the rest of the app it is the
-    /// same play of the same track, so the scrobbler and the waveform carry on.
+    /// same play of the same track, so the listen recorder and the waveform carry on.
     /// The next track's stream is only ahead of time, so dropping and reopening
     /// it is silent; if the playing track ends before the save does, the
     /// handover waits for it. If anything else starts playing meanwhile, that

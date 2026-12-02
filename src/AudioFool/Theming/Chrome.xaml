@@ -867,7 +867,7 @@
     </Style>
 
     <!--
-        A masked dialog field (Last.fm's shared secret; UI/UX review, 2026-11-22).
+        A masked dialog field (Last.fm's shared secret, UI/UX review 2026-11-22; the GitHub token since 2026-12-02).
         WPF-UI's PasswordBox is a TextBox that keeps the real text in Password and
         puts its mask in Text, so the field's own template draws the dots; it has
         no reveal button.
@@ -1470,7 +1470,7 @@
     <!-- ======================================================= status bar -->
 
     <!--
-        6.8: Refresh, Last.fm and Bit-Perfect. Chip grey, a 1 px border, 4 px
+        6.8: Refresh, Theme, EQ and Bit-Perfect. Chip grey, a 1 px border, 4 px
         corners, 26 px tall. Hover brightens the face (status.chipHover; the
         transport buttons' faceHover was invisible on chipBg in Dark).
     -->

@@ -25,7 +25,10 @@
         <!--
             The cover as the album header shows it: straight on the window grey,
             in a 1 px frame with the header art's shadow. The frame is centred
-            and sized by the image, so it hugs a cover of any shape.
+            and sized by the image, so it hugs a cover of any shape. Zoomed, the
+            cover is scaled inside the frame (the image's RenderTransform, set in
+            code), and ArtView clips it to the frame: only while zoomed, since a
+            clip on the whole cover shifts some of its pixels by a level.
         -->
         <Border Grid.Row="1"
                 Margin="{theme:Thickness X=layout.windowMarginX}"
@@ -36,10 +39,12 @@
                 CornerRadius="{DynamicResource radius.art}"
                 Effect="{DynamicResource shadow.headerArt}"
                 SnapsToDevicePixels="True">
-            <Image x:Name="ArtImage"
-                   Stretch="Uniform"
-                   StretchDirection="Both"
-                   RenderOptions.BitmapScalingMode="HighQuality" />
+            <Grid x:Name="ArtView">
+                <Image x:Name="ArtImage"
+                       Stretch="Uniform"
+                       StretchDirection="Both"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+            </Grid>
         </Border>
 
         <TextBlock x:Name="Caption"

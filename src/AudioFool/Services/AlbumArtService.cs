@@ -267,6 +267,37 @@ public sealed class AlbumArtService
     public static ImageInfo? InfoFor(BitmapSource art) =>
         FullArtInfo.TryGetValue(art, out var info) ? info : null;
 
+    /// <summary>
+    /// The file's bytes behind each full-size bitmap that was capped at
+    /// <see cref="MaxViewerWidth"/>, so the viewer can zoom into the file's own
+    /// pixels (2026-11-30). Only capped ones: the rest already are the file's
+    /// pixels. Weak, like <see cref="FullArtInfo"/>.
+    /// </summary>
+    private static readonly ConditionalWeakTable<BitmapSource, byte[]> CappedArtBytes = new();
+
+    /// <summary>
+    /// The file behind a capped full-size bitmap, decoded at its own size, for the
+    /// viewer when it is zoomed past the capped copy. Not cached: only the viewer
+    /// holds it, so a 4,000 px scan's 64 MB go when the window closes. Null when
+    /// the bitmap wasn't capped or the file won't decode. Slow; not on the UI thread.
+    /// </summary>
+    public static BitmapSource? DecodeNative(BitmapSource art)
+    {
+        if (!CappedArtBytes.TryGetValue(art, out var data))
+            return null;
+
+        try
+        {
+            using var stream = new MemoryStream(data);
+            return Decode(stream, 0);
+        }
+        catch (Exception ex) when (ex is NotSupportedException or ArgumentException or FileFormatException
+                                       or OutOfMemoryException or System.Runtime.InteropServices.COMException)
+        {
+            return null;
+        }
+    }
+
     private static BitmapSource? DecodeBytesFull(byte[]? data)
     {
         if (data is null || data.Length == 0)
@@ -277,7 +308,12 @@ public sealed class AlbumArtService
             using var stream = new MemoryStream(data);
             var art = DecodeFull(stream);
             if (ImageInfo.Read(data) is { } info)
+            {
                 FullArtInfo.AddOrUpdate(art, info);
+                if (info.Width > art.PixelWidth)
+                    CappedArtBytes.AddOrUpdate(art, data);
+            }
+
             return art;
         }
         catch (Exception ex) when (ex is NotSupportedException or ArgumentException or FileFormatException)

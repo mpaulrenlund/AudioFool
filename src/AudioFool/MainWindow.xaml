@@ -6,7 +6,6 @@
                  xmlns:fmt="clr-namespace:AudioFool.Formatting"
                  xmlns:vm="clr-namespace:AudioFool.ViewModels"
                  xmlns:core="clr-namespace:AudioFool.Core.Models;assembly=AudioFool.Core"
-                 xmlns:scrob="clr-namespace:AudioFool.Core.Scrobbling;assembly=AudioFool.Core"
                  xmlns:theme="clr-namespace:AudioFool.Theming"
                  Title="{Binding WindowTitle}"
                  Icon="/Resources/AudioFool.ico"
@@ -343,8 +342,8 @@
                                 <Border x:Name="LogoMenuSpacer" Height="20" Background="Transparent" />
                             </MenuItem.Header>
                             <!-- In alphabetical order (the user's call), About last below a line.
-                                 Find and Replace, Last.fm and Libraries are under Settings
-                                 (2026-11-19, the user's request), in the same order. -->
+                                 Find and Replace, History Sync (Last.fm until 2026-12-02) and
+                                 Libraries are under Settings (2026-11-19, the user's request). -->
                             <!-- Shortcut text on the items that have one (UI/UX review,
                                  2026-11-22): menu text, not a tooltip. -->
                             <MenuItem Header="Library Statistics"
@@ -365,9 +364,9 @@
                                           Icon="{ui:SymbolIcon TextEditStyle24}"
                                           Command="{Binding ShowFindReplaceCommand}" />
 
-                                <MenuItem Header="Last.fm…"
-                                          Icon="{ui:SymbolIcon Live24}"
-                                          Command="{Binding ShowLastFmCommand}" />
+                                <MenuItem Header="History Sync…"
+                                          Icon="{ui:SymbolIcon ArrowSync24}"
+                                          Command="{Binding ShowHistorySyncCommand}" />
 
                                 <MenuItem Header="Libraries"
                                           Icon="{ui:SymbolIcon Folder24}">
@@ -1172,18 +1171,24 @@
                                 <Setter Property="ContextMenu">
                                     <Setter.Value>
                                         <ContextMenu>
-                                            <MenuItem Header="Edit Tags…"
-                                                      Command="{Binding Source={StaticResource Proxy}, Path=Data.EditTrackTagsCommand}"
-                                                      CommandParameter="{Binding}" />
+                                            <!-- In alphabetical order (the user's call, 2026-11-30). -->
                                             <!-- The row right-clicked, even when several are selected. -->
                                             <MenuItem Header="Analyze…"
                                                       InputGestureText="Ctrl+Q"
                                                       Command="{Binding Source={StaticResource Proxy}, Path=Data.AnalyzeTrackCommand}"
                                                       CommandParameter="{Binding}" />
+                                            <MenuItem Header="Edit Tags…"
+                                                      Command="{Binding Source={StaticResource Proxy}, Path=Data.EditTrackTagsCommand}"
+                                                      CommandParameter="{Binding}" />
                                             <!-- The row right-clicked, as for Analyze. -->
                                             <MenuItem Header="Genius…"
                                                       InputGestureText="Ctrl+G"
                                                       Command="{Binding Source={StaticResource Proxy}, Path=Data.ShowGeniusCommand}"
+                                                      CommandParameter="{Binding}" />
+                                            <!-- The row right-clicked, as for Analyze. -->
+                                            <MenuItem Header="Lyrics…"
+                                                      InputGestureText="Ctrl+K"
+                                                      Command="{Binding Source={StaticResource Proxy}, Path=Data.ShowLyricsCommand}"
                                                       CommandParameter="{Binding}" />
                                             <!-- While a Quality Check row's filter is on: the
                                                  selected songs, out of that row. -->
@@ -1781,29 +1786,6 @@
                          VerticalAlignment="Center"
                          AutomationProperties.Name="Scan progress"
                          Visibility="{Binding ShowsProgress, Converter={StaticResource BoolToVisibility}}" />
-
-            <!--
-                Last.fm, only while there is no working session (the user's call):
-                not connected, or needing reconnect. Hidden while connected. The
-                dot is the "off" yellow; the label says which state, so colour is
-                never the only signal. Clicking opens the Last.fm window.
-            -->
-            <Button x:Name="LastFmIndicator" Grid.Column="2"
-                    Style="{StaticResource theme.chip}"
-                    Margin="{theme:Thickness Left=statusBar.chipGap}"
-                    Command="{Binding ShowLastFmCommand}"
-                    AutomationProperties.Name="{Binding LastFmLabel}"
-                    AutomationProperties.HelpText="{Binding LastFmHelpText}"
-                    Visibility="{Binding IsLastFmShown, Converter={StaticResource BoolToVisibility}}">
-                <StackPanel Orientation="Horizontal">
-                    <Ellipse Style="{StaticResource theme.statusDot}"
-                             Fill="{DynamicResource color.status.lastFmOff}"
-                             Margin="{theme:Thickness Right=statusBar.chipDotGap}" />
-                    <TextBlock Text="{Binding LastFmLabel}"
-                               Style="{DynamicResource type.status}"
-                               VerticalAlignment="Center" />
-                </StackPanel>
-            </Button>
 
             <!--
                 Theme (PS2 Dark spec 3.1): the icon alone shows the theme on screen,

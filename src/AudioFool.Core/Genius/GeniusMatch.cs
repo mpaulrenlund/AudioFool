@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using AudioFool.Core.Scrobbling;
+using AudioFool.Core.History;
 
 namespace AudioFool.Core.Genius;
 

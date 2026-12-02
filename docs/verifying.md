@@ -72,7 +72,7 @@ whole window):
   change meant to touch one element, render a set of cases before the change and
   again after, and count differing pixels. Unchanged cases should be 0. Session 18
   used main, `--paused 1`, `--scanning 0.4`, `--focusrow AlbumList`,
-  `--window tags`, `--window stats`, `--window lastfm`, `--lastfm failing`,
+  `--window tags`, `--window stats`, `--window lastfm` (now `historysync`), `--lastfm failing` (gone),
   `--artmenu 1` and `--menushot`, all on `--bg "#FF00FF"`. To render the previous
   commit rather than the working tree, build it in a scratch worktree
   (`git worktree add --detach <scratch>\base HEAD`, build its `tools/themelab`,
@@ -113,7 +113,7 @@ in the new theme as at startup.
 
 `tools/themelab` (session 7; it started in a session scratchpad and has been tracked in
 the repo since, outside the solution) renders the real windows off-screen to a PNG: the
-main window, and through `--window` the tag, Statistics, Last.fm, art search and art
+main window, and through `--window` the tag, Statistics, History Sync, art search and art
 viewer dialogs. It references `AudioFool.csproj`, so it renders the actual windows
 with the actual theme dictionaries — no mock, and no window on the user's desktop. It
 also has a `--dump` mode that prints what a list of theme resource keys resolves to,
@@ -158,8 +158,7 @@ ThemeLab.exe --window findreplace [--theme dark] [--dpi 1.25]   # Find and Repla
 ThemeLab.exe --window findreplaceperf [--find <text>]   # the same window over the real library.json, read-only (Replace never pressed): times Find, typing a replacement, the header box and a sort; renders <out>-real.png
 ThemeLab.exe --window safesave --long "D:/Music/x/a.flac;D:/Music/x/b.flac"   # copies of one album's songs (never the songs) given a new cover through the album save, the window closed mid-save; checks the window waited, the audio is identical, one cover, creation date kept, no leftovers ("ALL OK")
 ThemeLab.exe --window device --long "D:/Music/x/a.flac;D:/Music/x/b.flac"   # a change of default output device, simulated: playing, paused, stopped, next track
-ThemeLab.exe --window lastfm --state connected --w 480    # setup|waiting|connected|failing|rejected
-ThemeLab.exe --w 1300 --h 700 --lastfm failing   # the status-bar indicator
+ThemeLab.exe --window historysync --state synced --w 480    # off|synced|failing|syncing: Settings › History Sync…, over a made-up sync (2026-12-02)
 ThemeLab.exe --menushot menu.png --scale 2      # the logo menu's drop-down, without opening it
 ThemeLab.exe --bg "#FF00FF"                     # magenta behind the window: any unpainted gap shows
 ThemeLab.exe --output "Exclusive · 176.4 kHz · DSD over PCM"   # the output readout under the volume slider
@@ -179,7 +178,7 @@ ThemeLab.exe --window playfailure   # the real engine and BASS on a missing file
 ThemeLab.exe --window nowplayingjump   # Ctrl+J over the real library.json (read only): its album, the song selected, a search/filter cleared only when it hides the song (session 71)
 ThemeLab.exe --window statusfilter [--theme dark] [--dpi 1.25]   # the status bar's ×, over the real library.json (read only): a filter (hidden/shown, right after the text, trimmed long line, hover, a click clears and restores the totals), then one-off messages (scan counts, a save; none while scanning or saving, none on a search's line); renders <out>-off/-on/-saved/-long/-hover/-scan.png; "ALL OK" (session 71)
 ThemeLab.exe --window queueend [--theme dark]   # the end of a queue through the real engine (shared, 5%, silent WAVs, a blue cover.jpg) and the view model: the bar back on the first song at 0:00, its cover, stopped, device let go; Play starts from it; shuffle; a one-song queue; renders <out>-end.png; "ALL OK" (session 72). Run with Start-Process -Wait -RedirectStandardOutput to see its lines
-ThemeLab.exe --window listening --w 900 [--state loaded|loading|offline|disconnected] [--theme dark] [--dpi 1.25]   # Listening History over the real library.json (read only), Last.fm answers made up from it (nothing sent): tiles, rows, which can be clicked, a period switch and back (no refetch), a failed period, clicks applied to the main window; renders <out>-week/-periodfail/-again.png; "ALL OK" (session 74)
+ThemeLab.exe --window listening --w 900 [--state loaded|empty|local|syncfail] [--theme dark] [--dpi 1.25]   # Listening History over the real library.json (read only), listens made up from it in a scratch folder on a fixed clock (nothing saved or sent): tiles, rows, which can be clicked, the period switch, the phone's plays arriving with a sync, the sync line, clicks applied to the main window; renders <out>-lastyear/-again.png; "ALL OK" (session 74; own record since 2026-12-02)
 ThemeLab.exe --window genius --w 760 [--theme dark] [--dpi 1.25]   # the Genius window over a made-up Genius (nothing sent): every state, Show N more, a cached reopen, the nearest results and a choice, a part missing, offline, waiting, a new song dropping the old answer; Ctrl+G and the song menu; renders <out>-full/-nomatch/-chosen/-sparse/-empty/-missing/-notitle/-offline/-loading.png; "ALL OK" (session 75)
 ThemeLab.exe --window headerpress           # a press on a letter of each Songs header (a LetterSpacing Run), then the header's click: no exception, each sorts; "ALL OK" (session 68)
 ThemeLab.exe --window drives                # drives plugged in and pulled out while running, on subst letters (Q:-Y:): an unrelated drive, the music drive pulled, back under another letter (lists, queue, now playing, Next), back under the same letter, F5 alone; silent; "ALL OK" (session 68)
@@ -200,6 +199,7 @@ ThemeLab.exe --window clear --w 1720 --h 1080 --qualitycache scratch\quality.jso
 ThemeLab.exe --window trackeditor --w 1720 --h 1080 # the song tag window following the table, the same cases (scratch files)
 ThemeLab.exe --theme dark                       # every window built in PS2 Dark (light by default)
 ThemeLab.exe --theme light --switch dark        # built in Light, switched live before the first render: must match --theme dark pixel for pixel
+ThemeLab.exe --window artzoom [--theme dark] [--dpi 1.25]   # zoom in the art viewer, on a made-up 3000 × 2000 PNG with a 1 px checkerboard in the middle: opens whole with the plain caption; + / − / keypad steps at the centre, the wheel at the pointer (the frame's corner nearest the real pointer), a pinch's part-notch, 0 back; the caption's %; the hand pointer; the clip only while zoomed; 400% the far end; the file's own pixels swapped in past the 2,000 px copy, not before (checkerboard sharper than the copy's at 400%); nothing drawn outside the frame; a 2 px cover doesn't zoom; the zoom keys; the grab pointers (open hand zoomed, closed while dragging, each drawn hand at 32–128 px inside its square, outlined, hotspot on the palm). Renders <out>-fit/-max/-maxcopy/-reset.png and <out>-pointers.png (both hands at each size on both window colours); "ALL OK" (session 83). Not covered: a real drag or pinch
 ThemeLab.exe --window themeswitch --file <audio> --artfile <image> [--theme dark]   # switch by the Theme button and back by Ctrl+T with the real library, the file playing silently, the art viewer and Analyze open; checks playback, selection, scroll, dialogs, settings.json (restored)
 ThemeLab.exe --window rowclick --w 1180 --h 1240 [--artist Nhato]   # double-click the row cut off at the bottom of each list: must not scroll, must land on that row; then Down must scroll (session 59)
 ThemeLab.exe --singleinstance 1                # the one-copy handover under a test name: three children at once with a song each, one with none; one batch, four activations (session 59)
@@ -231,8 +231,9 @@ backs up and restores settings and the cache.
 the real popup is avoided because popups are clamped onto a monitor and could
 flash on the desktop.
 
-`--window lastfm` uses a scratch queue and a canned HTTP handler, so nothing
-reaches Last.fm and the throwaway settings are never saved.
+`--window historysync` uses a made-up sync (`LabSync`), so nothing reaches GitHub,
+and the throwaway settings are never saved. `--window queue` records listens into a
+scratch folder, never the real one.
 
 `--window edit` builds a library of four scratch copies of the test fixtures (three
 FLAC, one MP3) and drives in-place edits through the real grid. That means real

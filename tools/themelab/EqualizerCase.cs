@@ -49,7 +49,6 @@ internal static partial class Program
         var chip = (ButtonBase)main.FindName("EqualizerChip");
         var bitPerfect = (ButtonBase)main.FindName("BitPerfectToggle");
         var themeButton = (ButtonBase)main.FindName("ThemeButton");
-        var lastFm = (ButtonBase)main.FindName("LastFmIndicator");
         var statusBar = (Grid)main.FindName("StatusBar");
         var eqDot = (Ellipse)main.FindName("EqualizerDot");
         var bpDot = (Ellipse)main.FindName("BitPerfectDot");
@@ -67,18 +66,13 @@ internal static partial class Program
         var eq = Box(chip);
         var bp = Box(bitPerfect);
         var th = Box(themeButton);
-        Console.WriteLine($"status bar {R(bar)}; Last.fm {(lastFm.IsVisible ? R(Box(lastFm)) : "hidden")}; Theme {R(th)}; EQ {R(eq)}; Bit-Perfect {R(bp)} (enabled {bitPerfect.IsEnabled})");
+        Console.WriteLine($"status bar {R(bar)}; Theme {R(th)}; EQ {R(eq)}; Bit-Perfect {R(bp)} (enabled {bitPerfect.IsEnabled})");
         Check(Math.Abs(eq.Height - bp.Height) < 0.01 && Math.Abs(eq.Height - 26) < 0.01, $"EQ height {eq.Height:0.##} = Bit-Perfect {bp.Height:0.##} = 26");
         Check(Math.Abs(eq.Top - bp.Top) < 0.01, $"EQ top {eq.Top:0.##} = Bit-Perfect top {bp.Top:0.##}");
         var gapThemeEq = eq.Left - th.Right;
         var gapEqBp = bp.Left - eq.Right;
         Check(Math.Abs(gapThemeEq - 10) < 0.01, $"gap Theme→EQ {gapThemeEq:0.##} px");
         Check(Math.Abs(gapEqBp - 10) < 0.01, $"gap EQ→Bit-Perfect {gapEqBp:0.##} px");
-        if (lastFm.IsVisible)
-        {
-            var lf = Box(lastFm);
-            Check(Math.Abs(th.Left - lf.Right - 10) < 0.01, $"gap Last.fm→Theme {th.Left - lf.Right:0.##} px");
-        }
         Console.WriteLine($"  Bit-Perfect right {bp.Right:0.##}, status bar content right {bar.Right:0.##} (margin {statusBar.Margin})");
         Check(th.Right <= eq.Left && eq.Right <= bp.Left, "order Theme, EQ, Bit-Perfect, left to right");
         Check(Grid.GetColumn(chip) == 4 && Grid.GetColumn(bitPerfect) == 5 && Grid.GetColumn(themeButton) == 3, "columns Theme 3, EQ 4, Bit-Perfect 5");

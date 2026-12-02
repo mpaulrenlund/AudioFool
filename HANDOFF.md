@@ -52,7 +52,7 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
 
 ## State at handoff
 
-- **1,254 tests** pass. **Last release: v0.12.0** (2026-11-20, tag on `2fff6ad`):
+- **1,296 tests** pass. **Last release: v0.12.0** (2026-11-20, tag on `2fff6ad`):
   everything through the update check. Its download, install and restart can first be
   tried for real from the release after it.
 - **Flaky tests:** the "allocates nothing" tests (`VisualizerFeedTests.A_frame_allocates_nothing`,
@@ -68,12 +68,19 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
 
 **Built and installed, not yet seen by the user** (what to try: next step 2):
 
+- **Session 85 (built, not installed; uncommitted)**: Last.fm removed; Listening History on
+  AudioFool's own record, synced with the phone through a private GitHub repository
+  (Settings › History Sync…). `docs/listening-history.md` (the contract with the phone
+  app); design/progress.md; README *Listening History*. Phone side not built (step 0).
+- **Session 84 (built, not yet installed; uncommitted)**: the Lyrics window (right-click a
+  song → Lyrics…, Ctrl+K; the song menu now Analyze, Edit Tags, Genius, Lyrics). Spec
+  §6.10; design/progress.md, *The Lyrics window*; docs/architecture.md.
 - **Session 82 (uncommitted at the time of writing)**: a UI/UX review of the whole app,
   `design/ux-review.md` (its *Status* says what's done and what's open), and its fix round:
   the library dot in the "off" colour beside a problem, the tag window saying when the drive
   is away, first-run lines naming Settings › Libraries, plain network errors, Enter and
-  Ctrl+S saving, shortcut text in the menus, no Minimize on blocking windows, Last.fm's secret
-  as dots, and four smaller wording fixes. design/progress.md, *The UI/UX review's fix round*.
+  Ctrl+S saving, shortcut text in the menus, no Minimize on blocking windows, and four
+  smaller wording fixes. design/progress.md, *The UI/UX review's fix round*.
 - **Session 80**: EQ panel, chip double-click (`697f77d`); header shuffle buttons
   (`3da522d`). Spec §6.3–6.5, §6.8; design/progress.md.
 - **Session 79** (committed `87f7574`): the built-in equalizer, its EQ chip and menu.
@@ -120,10 +127,14 @@ Standing preferences from the user that the code doesn't show:
 
 ## Suggested next steps
 
-Open items only; finished ones are in `HISTORY.md`. Open a session by asking the user
-about step 1 (ask; don't re-explain); then ask about step 2, then step 3, then which of
-steps 4 and 5 to take.
+Open items only; finished ones are in `HISTORY.md`. Open a session with step 0, then ask
+about step 1 (ask; don't re-explain), then step 2, then step 3, then which of 4 and 5.
 
+0. **Listening History, the rest** (session 85): the user makes the repository and token
+   and enters them in History Sync (a failed sync logs `history: sync failed` in
+   `playback.log`); the **phone app's side** in `C:\AudioFool-Android`, from
+   `docs/listening-history.md` (device `phone`; its screen needs a UI plan first; remove its
+   Last.fm); then install and try the desktop windows.
 1. **Ask how the Genius window went** (session 75; installed, never seen by the user).
    Right-click a song → Genius…, or Ctrl+G. Worth hearing about: a song it matched to
    the wrong page, or missed though Genius has it (the fix is in `GeniusMatch`, see
@@ -131,10 +142,13 @@ steps 4 and 5 to take.
    on a song with many comments; the closest results offered for a soundtrack or
    instrumental. A design note from the user means the usual plan-then-approve loop.
 2. **Ask the user to try what was checked off-screen only:**
+   - **Session 84:** Lyrics on a playing song (the lit line, the follow, the wheel pausing
+     it), a click on a line of another song (starts it there), a song with a .lrc file,
+     one with lyrics only online (LRCLIB), and Ctrl+K.
    - **Session 82:** with the SSD unplugged, open Edit Tags (greyed, the message at the
      bottom) and double-click a song (the dot turns yellow/red beside "Can't open …"); Enter
      and Ctrl+S in a tag window; the shortcut text in the logo menu and the song menu;
-     Statistics with no Minimize; Last.fm's secret as dots.
+     Statistics with no Minimize.
    - **Session 80:** the EQ panel (album, playlist, seekbar's colour, compact
      below ~1396 px, click opens Peace, edits show on switching back); the chip's
      double-click; the headers' shuffle icons.
@@ -153,8 +167,7 @@ steps 4 and 5 to take.
      and an album leaving it after Edit Album Tags → Remove Leading Zeros.
    - **Session 71:** the × after the status text (clears a Statistics filter,
      dismisses a one-off message); a dialog with the main window maximised on the
-     second monitor; Ctrl+J under a search; Last.fm still connected after the update
-     (its secret is now encrypted).
+     second monitor; Ctrl+J under a search.
    - **Session 68, drives:** with AudioFool open, pull the SSD: the status bar says
      D:\Music is not available within a couple of seconds. Plug it back in: the
      warning clears; under another letter the status bar says "Music folder moved
@@ -196,9 +209,6 @@ steps 4 and 5 to take.
    editor like Peace's, the GraphicEQ format, presets per headphone switching on their
    own (`docs/equalizer-plan.md`, *Not in this change*).
 5. **Smaller open items** (session 60's review is otherwise all fixed):
-   - Harmless: a new scrobble skips the Last.fm backoff (one request each, the backoff
-     isn't reset); an exception other than `LastFmException` escaping a send skips it
-     altogether (unlikely).
    - `AudioEngine` itself has no tests (1,500 lines; `OutputChain` and `BassRuntime`
      neither). Session 67 pulled the playback decisions out into tested pieces
      (`TrackEnd`, `ReopenPoint`, `DopRule`, `PlayOrder.Candidates`); the rest is still in it.

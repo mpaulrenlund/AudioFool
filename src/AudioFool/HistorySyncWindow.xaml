@@ -1,0 +1,133 @@
+<ui:FluentWindow x:Class="AudioFool.HistorySyncWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:theme="clr-namespace:AudioFool.Theming"
+                 Title="History Sync"
+                 Icon="/Resources/AudioFool.ico"
+                 Width="{theme:Token historySync.width}" SizeToContent="Height"
+                 MinWidth="{theme:Token historySync.minWidth}"
+                 ResizeMode="NoResize"
+                 WindowStartupLocation="Manual"
+                 WindowBackdropType="None"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowCornerPreference="Round">
+
+    <!--
+        Settings › History Sync… (2026-12-02, replacing the Last.fm window): the
+        GitHub repository and token Listening History syncs through. Built from
+        the Last.fm window's parts, with its size tokens renamed.
+    -->
+    <ui:FluentWindow.Resources>
+        <Style TargetType="Hyperlink" BasedOn="{StaticResource theme.link}" />
+
+        <Style x:Key="Body" TargetType="TextBlock" BasedOn="{StaticResource type.tableCell}">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="TextTrimming" Value="None" />
+        </Style>
+
+        <Style x:Key="FinePrint" TargetType="TextBlock" BasedOn="{StaticResource type.albumMeta}">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="TextTrimming" Value="None" />
+        </Style>
+    </ui:FluentWindow.Resources>
+
+    <Grid Background="{DynamicResource color.window.bg}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0"
+                     Style="{DynamicResource theme.dialogTitleBar}"
+                     Header="{DynamicResource theme.dialogTitle}"
+                     ShowMinimize="False" ShowMaximize="False" />
+
+        <StackPanel Grid.Row="1" Margin="{theme:Thickness X=dialog.paddingX, Top=dialog.paddingTop}">
+            <TextBlock Style="{StaticResource Body}">
+                Listening History adds up what you play here and on the phone. Both
+                keep their plays in a private GitHub repository of yours: make one,
+                then a token for that repository alone with Contents set to Read and
+                write, and enter both here.
+            </TextBlock>
+            <TextBlock Style="{StaticResource Body}" Margin="{theme:Thickness Top=dialog.fieldGap}">
+                <Hyperlink Command="{Binding OpenLinkCommand}"
+                           CommandParameter="{Binding NewRepository}">Make a private repository on GitHub</Hyperlink>
+            </TextBlock>
+            <TextBlock Style="{StaticResource Body}" Margin="{theme:Thickness Top=dialog.fieldGap}">
+                <Hyperlink Command="{Binding OpenLinkCommand}"
+                           CommandParameter="{Binding NewToken}">Make a token on GitHub</Hyperlink>
+            </TextBlock>
+
+            <Grid Margin="{theme:Thickness Top=dialog.paddingTop}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{theme:Token historySync.labelWidth}" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Text="Repository" Style="{StaticResource Body}" VerticalAlignment="Center"
+                           Margin="{theme:Thickness Bottom=dialog.fieldGap}" />
+                <TextBox x:Name="RepoBox" Grid.Row="0" Grid.Column="1"
+                         Style="{StaticResource theme.dialogTextBox}"
+                         Margin="{theme:Thickness Bottom=dialog.fieldGap}"
+                         AutomationProperties.Name="Repository"
+                         Text="{Binding Repo, UpdateSourceTrigger=PropertyChanged}"
+                         IsEnabled="{Binding IsSyncing, Converter={StaticResource InverseBool}}" />
+
+                <TextBlock Grid.Row="1" Text="Token" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                <!-- Masked, with no reveal button, as Last.fm's secret was: a
+                     screenshot of this window shouldn't carry the token. -->
+                <ui:PasswordBox x:Name="TokenBox" Grid.Row="1" Grid.Column="1"
+                                Style="{StaticResource theme.dialogPasswordBox}"
+                                AutomationProperties.Name="Token"
+                                Password="{Binding Token, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                IsEnabled="{Binding IsSyncing, Converter={StaticResource InverseBool}}" />
+            </Grid>
+
+            <TextBlock x:Name="StatusText"
+                       Style="{StaticResource Body}"
+                       Margin="{theme:Thickness Top=dialog.paddingTop}"
+                       Text="{Binding Status}" />
+
+            <TextBlock Style="{StaticResource FinePrint}" Margin="{theme:Thickness Top=dialog.paragraphGap}">
+                A song counts as a play after a minute, or a shorter song played to its
+                end. Every second heard counts toward minutes. AudioFool syncs when it
+                starts, every few minutes while you listen, and when it closes. Stop
+                Syncing forgets the token here; the repository keeps your listens.
+            </TextBlock>
+
+            <!-- No colour: the spec has no error role, and the wording says what went wrong. -->
+            <TextBlock x:Name="ErrorText"
+                       Style="{StaticResource Body}"
+                       Margin="{theme:Thickness Top=dialog.paragraphGap}"
+                       Foreground="{DynamicResource color.text.heading}"
+                       FontWeight="{DynamicResource dialog.emphasisWeight.fontWeight}"
+                       Text="{Binding Error}"
+                       Visibility="{Binding Error, Converter={StaticResource NullToCollapsed}}" />
+        </StackPanel>
+
+        <Grid Grid.Row="2" Margin="{theme:Thickness X=dialog.paddingX, Top=dialog.paddingTop, Bottom=dialog.paddingBottom}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                <Button x:Name="StopButton" Content="Stop Syncing"
+                        Style="{StaticResource theme.dialogButton}"
+                        Command="{Binding StopSyncingCommand}"
+                        Visibility="{Binding IsSetUp, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="SyncButton" Content="Save and Sync"
+                        Style="{StaticResource theme.dialogButton.primary}"
+                        Margin="{theme:Thickness Right=dialog.buttonGap}"
+                        Command="{Binding SaveAndSyncCommand}" />
+                <Button x:Name="CloseButton" Content="Close" IsCancel="True"
+                        Style="{StaticResource theme.dialogButton}"
+                        Click="Close_Click" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</ui:FluentWindow>

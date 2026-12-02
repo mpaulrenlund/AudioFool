@@ -53,7 +53,7 @@ public class ThemeSettingTests
               "MusicFolders": ["D:\\Music"],
               "Theme": {{value}},
               "Volume": 0.5,
-              "LastFmUserName": "someone"
+              "HistoryRepo": "someone/listens"
             }
             """;
 
@@ -62,6 +62,6 @@ public class ThemeSettingTests
         Assert.Equal(AppTheme.Dark, settings.Theme);
         Assert.Equal([@"D:\Music"], settings.MusicFolders);
         Assert.Equal(0.5, settings.Volume);
-        Assert.Equal("someone", settings.LastFmUserName);
+        Assert.Equal("someone/listens", settings.HistoryRepo);
     }
 }

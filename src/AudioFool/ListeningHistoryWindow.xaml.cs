@@ -5,13 +5,14 @@ using Wpf.Ui.Controls;
 namespace AudioFool;
 
 /// <summary>
-/// Listening History (Ctrl+Y): the user's Last.fm totals, top lists for a
-/// chosen period and recent plays, in Statistics' layout. Read-only.
+/// Listening History (Ctrl+Y): plays and minutes for a chosen period, top lists
+/// and recent plays, from AudioFool's own record of the desktop's and the
+/// phone's listening, in Statistics' layout. Read-only.
 /// <para>
 /// Modal like <see cref="StatisticsWindow"/>, and as tall as the screen allows
-/// from the start: the answer arrives after the window opens, so it can't be
-/// sized to its content. Escape or Close dismisses it; a click on a row the
-/// library holds closes it with that row as the answer.
+/// from the start: the phone's plays can arrive after the window opens, so it
+/// isn't sized to its content. Escape or Close dismisses it; a click on a row
+/// the library holds closes it with that row as the answer.
 /// </para>
 /// </summary>
 public partial class ListeningHistoryWindow : FluentWindow
@@ -33,6 +34,7 @@ public partial class ListeningHistoryWindow : FluentWindow
             Services.DialogPlacement.CentreOverOwner(this, owner, ActualWidth, ActualHeight);
             await _viewModel.LoadAsync();
         };
+        Closed += (_, _) => _viewModel.Dispose();
     }
 
     private void Row_Click(object sender, RoutedEventArgs e)
@@ -41,12 +43,6 @@ public partial class ListeningHistoryWindow : FluentWindow
             return;
 
         _viewModel.Chosen = row;
-        DialogResult = true;
-    }
-
-    private void OpenLastFm_Click(object sender, RoutedEventArgs e)
-    {
-        _viewModel.WantsLastFm = true;
         DialogResult = true;
     }
 

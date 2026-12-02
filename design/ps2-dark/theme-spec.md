@@ -34,8 +34,8 @@ Settled in design review on 2026-10-14:
 - **Color still has a job.** In this theme:
   - **Blue means playback**: Play/Pause, the played part of the waveform, the now-playing triangle, the search focus ring. (PS1 uses teal for this role.)
   - **Pale blue means artist names**, and the now-playing row's text is a similar pale blue.
-  - **Green means on** (the console's power light): library light, Last.fm connected, Bit-Perfect on.
-  - **Red means off** (the standby light): Bit-Perfect off, Last.fm off.
+  - **Green means on** (the console's power light): library light, Bit-Perfect on.
+  - **Red means off** (the standby light): Bit-Perfect off, and the "off" colour wherever it is borrowed (Statistics' bars, the library dot beside a problem).
   - **DualShock symbol colors** are the remaining nods to the controller: the window buttons, Shuffle on (cross blue), Repeat on (circle red) and a liked song's heart (square pink).
 - **Glow is rare.** Only the Play/Pause button glows, plus the ambient menu glow in the title bar.
 - **Same molded plastic.** Panels keep the faint top highlight; round buttons keep the bottom shade and top highlight, in dark values.
@@ -248,7 +248,7 @@ With a cover playing (2026-11-10, session 77; a black-and-white one too since 20
 
 ### 7.4 Status bar
 
-Status bar buttons in `status.chipBg` / `status.chipBorder`. Library light and Last.fm connected are green (`status.libraryDot`, `status.lastFmDot`). The Bit-Perfect dot is red when off and green when on, with the faint `status.dotRing`. The theme button (§3.1) sits left of Bit-Perfect.
+Status bar buttons in `status.chipBg` / `status.chipBorder`. The library light is green (`status.libraryDot`; `status.lastFmDot` is no longer drawn since Last.fm was removed, 2026-12-02). The Bit-Perfect dot is red when off and green when on, with the faint `status.dotRing`. The theme button (§3.1) sits left of Bit-Perfect.
 
 ### 7.5 Lists and song table
 
@@ -264,7 +264,7 @@ At rest: `panel.bg` with the dark `shadow.searchInset`. Focused: `state.searchFo
 
 ### 7.8 Dialogs
 
-Statistics, Analysis, the tag editor, Last.fm, art search, the art viewer and prompts have no dark-specific design beyond the tokens. Render each in ThemeLab in both themes and check them by eye. The Analysis window's spectrogram keeps its colors.
+Statistics, Analysis, the tag editor, Listening History, History Sync, art search, the art viewer and prompts have no dark-specific design beyond the tokens. Render each in ThemeLab in both themes and check them by eye. The Analysis window's spectrogram keeps its colors.
 
 ---
 

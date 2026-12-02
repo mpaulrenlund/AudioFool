@@ -24,7 +24,7 @@ public sealed class SettingsFileTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     private static string Json(string folder, double volume = 0.5) =>
-        JsonSerializer.Serialize(new AppSettings { MusicFolders = [folder], Volume = volume, LastFmUserName = "someone" });
+        JsonSerializer.Serialize(new AppSettings { MusicFolders = [folder], Volume = volume, HistoryRepo = "someone/listens" });
 
     [Fact]
     public void A_save_reads_back_and_keeps_the_one_before_as_the_backup()
@@ -110,7 +110,7 @@ public sealed class SettingsFileTests : IDisposable
         var settings = AppSettings.Load(_path, Now);
 
         Assert.Equal([@"D:\Music"], settings.MusicFolders);
-        Assert.Equal("someone", settings.LastFmUserName);
+        Assert.Equal("someone/listens", settings.HistoryRepo);
         Assert.False(settings.IsReadOnly);
         Assert.Single(Directory.GetFiles(_folder, "settings.unreadable-*.json"));
     }
@@ -134,7 +134,7 @@ public sealed class SettingsFileTests : IDisposable
         var after = AppSettings.Load(_path, Now);
         Assert.Equal([@"D:\Music"], after.MusicFolders);
         Assert.Equal(0.5, after.Volume);
-        Assert.Equal("someone", after.LastFmUserName);
+        Assert.Equal("someone/listens", after.HistoryRepo);
     }
 
     [Fact]
@@ -208,51 +208,62 @@ public sealed class SettingsFileTests : IDisposable
         Assert.Equal("{ \"MusicFolders\": [", File.ReadAllText(_path));
     }
 
-    // ------------------------------------------------- the Last.fm secret (session 71)
+    // ------------- secrets (session 71, for Last.fm; the GitHub token since 2026-12-02)
 
     [Fact]
-    public void The_lastfm_secret_and_session_are_kept_encrypted_and_read_back()
+    public void The_history_token_is_kept_encrypted_and_read_back()
     {
         var settings = AppSettings.Load(_path, Now);
-        settings.LastFmApiKey = "public-key-123";
-        settings.LastFmApiSecret = "secret-abc-456";
-        settings.LastFmSessionKey = "session-def-789";
+        settings.HistoryRepo = "me/listens";
+        settings.HistoryToken = "github_pat_abc123";
         settings.Save();
 
         var file = File.ReadAllText(_path);
-        Assert.DoesNotContain("secret-abc-456", file);
-        Assert.DoesNotContain("session-def-789", file);
+        Assert.DoesNotContain("github_pat_abc123", file);
         Assert.Contains("\"dpapi:", file);
-        Assert.Contains("public-key-123", file);
+        Assert.Contains("me/listens", file);
 
         var reloaded = AppSettings.Load(_path, Now);
-        Assert.Equal("secret-abc-456", reloaded.LastFmApiSecret);
-        Assert.Equal("session-def-789", reloaded.LastFmSessionKey);
+        Assert.Equal("me/listens", reloaded.HistoryRepo);
+        Assert.Equal("github_pat_abc123", reloaded.HistoryToken);
     }
 
     [Fact]
-    public void A_plain_secret_from_before_is_read_and_encrypted_on_the_next_save()
+    public void A_plain_secret_is_read_and_encrypted_on_the_next_save()
     {
-        File.WriteAllText(_path, """{"MusicFolders":["D:\\Music"],"LastFmApiSecret":"old-plain","LastFmSessionKey":"old-session"}""");
+        File.WriteAllText(_path, """{"MusicFolders":["D:\\Music"],"HistoryToken":"old-plain"}""");
 
         var settings = AppSettings.Load(_path, Now);
-        Assert.Equal("old-plain", settings.LastFmApiSecret);
-        Assert.Equal("old-session", settings.LastFmSessionKey);
+        Assert.Equal("old-plain", settings.HistoryToken);
 
         settings.Save();
         Assert.DoesNotContain("old-plain", File.ReadAllText(_path));
-        Assert.Equal("old-plain", AppSettings.Load(_path, Now).LastFmApiSecret);
+        Assert.Equal("old-plain", AppSettings.Load(_path, Now).HistoryToken);
+    }
+
+    [Theory]
+    [InlineData("dpapi:AAAAAAAA")]
+    [InlineData("dpapi:not base64!")]
+    public void A_secret_that_cant_be_decrypted_reads_as_missing_and_keeps_the_rest(string token)
+    {
+        // As on another PC, or with the bytes damaged: History Sync asks for the token again.
+        File.WriteAllText(_path, $$"""{"MusicFolders":["D:\\Music"],"HistoryToken":"{{token}}"}""");
+
+        var settings = AppSettings.Load(_path, Now);
+        Assert.Null(settings.HistoryToken);
+        Assert.Equal([@"D:\Music"], settings.MusicFolders);
     }
 
     [Fact]
-    public void A_secret_that_cant_be_decrypted_reads_as_missing_and_keeps_the_rest()
+    public void Last_fm_settings_from_before_are_ignored_and_dropped_on_the_next_save()
     {
-        // As on another PC, or with the bytes damaged: Last.fm asks to connect again.
-        File.WriteAllText(_path, """{"MusicFolders":["D:\\Music"],"LastFmApiSecret":"dpapi:AAAAAAAA","LastFmSessionKey":"dpapi:not base64!"}""");
+        // Last.fm was removed on 2026-12-02; its keys stay in the file until a save.
+        File.WriteAllText(_path, """{"MusicFolders":["D:\\Music"],"LastFmApiKey":"k","LastFmSessionKey":"dpapi:AAAA","LastFmUserName":"someone"}""");
 
         var settings = AppSettings.Load(_path, Now);
-        Assert.Null(settings.LastFmApiSecret);
-        Assert.Null(settings.LastFmSessionKey);
         Assert.Equal([@"D:\Music"], settings.MusicFolders);
+
+        settings.Save();
+        Assert.DoesNotContain("LastFm", File.ReadAllText(_path));
     }
 }

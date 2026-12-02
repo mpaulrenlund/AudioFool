@@ -18,7 +18,7 @@ public partial class MainWindow
     {
         None, PlayPause, Statistics, Analyze, Art, Shuffle, Scan, Repeat, BitPerfect,
         Search, Like, Mute, GoToPlaying, Previous, Next, VolumeUp, VolumeDown, Theme,
-        FindReplace, ListeningHistory, Genius,
+        FindReplace, ListeningHistory, Genius, Lyrics,
     }
 
     private const double VolumeStep = 0.05;
@@ -48,7 +48,7 @@ public partial class MainWindow
         // Statistics, Find and Replace and Listening History are modal, and
         // nothing should open mid-keystroke.
         if (shortcut is Shortcut.Statistics or Shortcut.Analyze or Shortcut.Art or Shortcut.Search
-            or Shortcut.FindReplace or Shortcut.ListeningHistory or Shortcut.Genius)
+            or Shortcut.FindReplace or Shortcut.ListeningHistory or Shortcut.Genius or Shortcut.Lyrics)
             Dispatcher.BeginInvoke(() => RunShortcut(shortcut), DispatcherPriority.Input);
         else
             RunShortcut(shortcut);
@@ -92,6 +92,7 @@ public partial class MainWindow
             Key.H => Shortcut.FindReplace,
             Key.Q => Shortcut.Analyze,
             Key.G => Shortcut.Genius,
+            Key.K => Shortcut.Lyrics,
             Key.D => Shortcut.Art,
             Key.S => Shortcut.Shuffle,
             Key.R => Shortcut.Scan,
@@ -132,6 +133,9 @@ public partial class MainWindow
             // The same song Ctrl+Q would analyse: the selected one, or the playing one.
             case Shortcut.Genius:
                 _viewModel.ShowGeniusCommand.Execute(AnalyzeTarget());
+                break;
+            case Shortcut.Lyrics:
+                _viewModel.ShowLyricsCommand.Execute(AnalyzeTarget());
                 break;
             // Ctrl+D again closes it, from here or from the viewer (ArtWindow.ClosesOn).
             case Shortcut.Art when _artWindow is { } open:

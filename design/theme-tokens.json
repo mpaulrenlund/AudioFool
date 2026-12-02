@@ -126,6 +126,7 @@
     "headerTitle": { "size": 30, "weight": 600, "lineHeight": 1.15, "maxLines": 2, "color": "text.heading" },
     "headerDetails": { "size": 14, "weight": 400, "lineHeight": 1.4, "color": "text.secondary" },
     "headerArtist": { "size": 14, "weight": 600, "lineHeight": 1.4, "color": "accent.blue" },
+    "lyricLine": { "size": 20, "weight": 600, "lineHeight": 1.3, "color": "text.secondary" },
     "songTitle": { "size": 13.5, "weight": 400, "color": "text.primary" },
     "tableCell": { "size": 13, "weight": 400, "color": "text.secondary" },
     "trackNumber": { "size": 12.5, "weight": 400, "color": "text.muted" },
@@ -184,7 +185,7 @@
     "checkBoxSize": 16, "checkBoxGap": 8, "checkStrokeOn24Grid": 3,
     "emphasisWeight": 600, "multilinePaddingY": 6
   },
-  "lastFm": { "width": 480, "minWidth": 400, "labelWidth": 100 },
+  "historySync": { "width": 480, "minWidth": 400, "labelWidth": 100 },
   "tagEdit": {
     "width": 460, "minWidth": 380, "labelWidth": 90,
     "artSize": 72, "artGap": 12, "artTextGap": 4, "fieldsGapTop": 16,
@@ -216,6 +217,7 @@
   "prompt": { "width": 400 },
   "listeningHistory": { "periodGap": 20 },
   "genius": { "width": 760, "creditLabelWidth": 150, "entryGap": 14 },
+  "lyrics": { "width": 640, "linePaddingX": 8, "linePaddingY": 5, "currentScale": 1.06, "breakHeight": 18, "anchor": 0.3, "followAgainMs": 3000, "changeMs": 250, "tickMs": 50, "sourceTop": 16 },
   "findReplace": {
     "ownerMarginX": 48, "height": 620, "minWidth": 640, "minHeight": 420,
     "optionGap": 20, "gridGap": 12,

@@ -24,7 +24,7 @@ public enum SafeLoad
 /// <summary>
 /// A small JSON file saved the way settings.json is (session 60), for the ones
 /// that can't be rebuilt from the music: playlists and Quality Check clearances
-/// (session 67), plays waiting for Last.fm (session 71), and library.json, which a
+/// (session 67), and library.json, which a
 /// scan rebuilds but only with the drive there (session 71). <see cref="Write"/> makes the new file beside the old one, makes
 /// sure it is on the disk, and only then swaps it in, keeping the old one as
 /// <c>.bak</c>; <see cref="Load{T}"/> reads that backup when the file is missing

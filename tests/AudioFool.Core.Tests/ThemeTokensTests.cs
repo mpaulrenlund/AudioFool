@@ -151,8 +151,9 @@ public class ThemeTokensTests
         // and on (session 79).
         Assert.Equal(69, t.Colors.Count);
         // 19, plus statValue (dialogs, Statistics), plus the album header's EQ
-        // panel's four: eqName, eqLabel, eqAxis, eqGain (session 80).
-        Assert.Equal(24, t.TextStyles.Count);
+        // panel's four: eqName, eqLabel, eqAxis, eqGain (session 80), plus the Lyrics
+        // window's lyricLine (2026-11-30).
+        Assert.Equal(25, t.TextStyles.Count);
         // 8, plus playGlow (PS2 Dark).
         Assert.Equal(9, t.Shadows.Count);
         Assert.Equal(["Segoe UI Variable Text", "Segoe UI"], t.FontFamily);
