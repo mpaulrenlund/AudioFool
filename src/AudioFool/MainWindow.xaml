@@ -333,6 +333,19 @@
                 <Grid x:Name="LogoSlot"
                       Width="{theme:Token titleBar.logoSlot.width}"
                       Height="{theme:Token titleBar.logoSlot.height}">
+                    <!--
+                        The logo's click area (2026-12-03, the user's request: too many
+                        misclicks). WPF-UI's template leaves the item's own area 32 x 28,
+                        smaller than the mark. This invisible area runs out past the slot,
+                        from the window's left edge to titleBar.logoHitGap short of the
+                        search box and the title bar's full height (margins set in
+                        AlignTitleBar), behind the item, and hands a press to the item as
+                        a press on it, so the menu opens from the same place. No colour,
+                        no hover, no cursor of its own.
+                    -->
+                    <Border x:Name="LogoHitArea"
+                            Background="Transparent"
+                            MouseLeftButtonDown="LogoHitArea_MouseLeftButtonDown" />
                     <Menu Background="Transparent" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <MenuItem x:Name="LogoMenuItem"
                                   Style="{StaticResource theme.logoMenuItem}"
@@ -367,6 +380,11 @@
                                 <MenuItem Header="History Sync…"
                                           Icon="{ui:SymbolIcon ArrowSync24}"
                                           Command="{Binding ShowHistorySyncCommand}" />
+
+                                <!-- A section of Statistics until 2026-12-03 (the user's request). -->
+                                <MenuItem Header="Keyboard Shortcuts…"
+                                          Icon="{ui:SymbolIcon Keyboard24}"
+                                          Command="{Binding ShowShortcutsCommand}" />
 
                                 <MenuItem Header="Libraries"
                                           Icon="{ui:SymbolIcon Folder24}">

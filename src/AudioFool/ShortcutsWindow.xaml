@@ -1,0 +1,96 @@
+<ui:FluentWindow x:Class="AudioFool.ShortcutsWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:theme="clr-namespace:AudioFool.Theming"
+                 xmlns:fmt="clr-namespace:AudioFool.Formatting"
+                 Title="Keyboard Shortcuts"
+                 Icon="/Resources/AudioFool.ico"
+                 Width="{theme:Token shortcuts.width}" SizeToContent="Height"
+                 MinWidth="{theme:Token shortcuts.minWidth}"
+                 WindowStartupLocation="Manual"
+                 WindowBackdropType="None"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowCornerPreference="Round">
+
+    <!--
+        Settings › Keyboard Shortcuts… (2026-12-03, the user's request): the guide
+        that was Statistics' KEYBOARD SHORTCUTS section, in a window of its own.
+        One panel per group, built as Statistics' sections; a help guide, not
+        figures: no bars, nothing to click. Keys in a column the width of the
+        longest (shared across every group), in the row-label text; what they do
+        in the grey detail text.
+    -->
+    <ui:FluentWindow.Resources>
+        <Style x:Key="SectionHeader" TargetType="TextBlock" BasedOn="{StaticResource type.panelHeader}">
+            <Setter Property="fmt:LetterSpacing.Em" Value="{DynamicResource type.panelHeader.letterSpacingEm}" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </ui:FluentWindow.Resources>
+
+    <Grid Background="{DynamicResource color.window.bg}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- No Minimize: this window blocks the main one, as Statistics does. -->
+        <ui:TitleBar Grid.Row="0"
+                     Style="{DynamicResource theme.dialogTitleBar}"
+                     Header="{DynamicResource theme.dialogTitle}"
+                     ShowMinimize="False" />
+
+        <!-- No visible scrollbar (the theme's rule); the wheel and keys still scroll. -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Focusable="False">
+            <ItemsControl x:Name="ShortcutList" ItemsSource="{Binding}"
+                          Focusable="False" Grid.IsSharedSizeScope="True"
+                          Margin="{theme:Thickness X=dialog.paddingX, Top=dialog.paddingTop}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <HeaderedContentControl Style="{StaticResource theme.panel}"
+                                                Margin="{theme:Thickness Bottom=statistics.sectionGap}">
+                            <HeaderedContentControl.Header>
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource SectionHeader}" />
+                            </HeaderedContentControl.Header>
+                            <ItemsControl ItemsSource="{Binding Rows}" Focusable="False"
+                                          Margin="{theme:Thickness X=layout.panelHeaderPaddingX, Y=statistics.sectionPaddingY}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="{theme:Thickness Bottom=statistics.rowGap}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="ShortcutKeys" />
+                                                <ColumnDefinition Width="{theme:Token statistics.columnGap}" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding Keys}"
+                                                       Style="{DynamicResource type.songTitle}"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Does}"
+                                                       Style="{DynamicResource type.albumMeta}"
+                                                       TextWrapping="Wrap" TextTrimming="None"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </HeaderedContentControl>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <Grid Grid.Row="2" Margin="{theme:Thickness X=dialog.paddingX, Bottom=dialog.paddingBottom}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="CloseButton" Grid.Column="1" Content="Close" IsCancel="True" IsDefault="True"
+                    Style="{StaticResource theme.dialogButton}"
+                    Click="Close_Click" />
+        </Grid>
+    </Grid>
+</ui:FluentWindow>

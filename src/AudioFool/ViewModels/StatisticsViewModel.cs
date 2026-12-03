@@ -17,26 +17,18 @@ public sealed class StatisticsViewModel
             ? "Counting enabled libraries only - folders unchecked in Libraries are left out."
             : null;
 
+        // The user's order and wording (2026-12-03).
         Tiles =
         [
-            new StatTile($"{stats.TrackCount:N0}", "Tracks"),
-            new StatTile($"{stats.AlbumCount:N0}", "Albums"),
             new StatTile($"{stats.ArtistCount:N0}", "Artists"),
-            new StatTile(Display.LongDuration(stats.TotalDuration), "Play time"),
-            new StatTile(Display.Size(stats.TotalBytes), "On disk"),
+            new StatTile($"{stats.AlbumCount:N0}", "Albums"),
+            new StatTile($"{stats.TrackCount:N0}", "Tracks"),
+            new StatTile(Display.LongDuration(stats.TotalDuration), "Playtime"),
+            new StatTile(Display.Size(stats.TotalBytes), "On Disk"),
         ];
 
         FileTypes = [.. stats.FileTypes.Select(s => SliceRow(s))];
         Quality = [.. stats.Quality.Select(s => SliceRow(s))];
-
-        var busiestDecade = stats.Decades.Count > 0 ? stats.Decades.Max(d => d.Count) : 1;
-        Decades = [.. stats.Decades.Select(s => new BarRow(
-            s.Label,
-            $"{s.Count:N0} · {Display.Percent(s.Share)}",
-            (double)s.Count / busiestDecade)
-        {
-            Filter = s.Filter,
-        })];
 
         // A complete field has nothing to show, so it is the one row left inert.
         TagGaps = [.. stats.TagGaps.Select(g => g.Missing == 0
@@ -92,12 +84,9 @@ public sealed class StatisticsViewModel
     public bool HasScope => Scope is not null;
 
     public IReadOnlyList<StatTile> Tiles { get; }
-    /// <summary>The KEYBOARD SHORTCUTS section; see <see cref="ShortcutGuide"/>.</summary>
-    public IReadOnlyList<ShortcutGroup> Shortcuts { get; init; } = [];
 
     public IReadOnlyList<BarRow> FileTypes { get; }
     public IReadOnlyList<BarRow> Quality { get; }
-    public IReadOnlyList<BarRow> Decades { get; }
     public IReadOnlyList<BarRow> TagGaps { get; }
     public IReadOnlyList<BarRow> AlbumGaps { get; }
     public IReadOnlyList<BarRow> ArtistGaps { get; }

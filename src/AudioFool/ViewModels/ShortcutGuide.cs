@@ -5,8 +5,8 @@ public sealed record ShortcutRow(string Keys, string Does);
 public sealed record ShortcutGroup(string Title, IReadOnlyList<ShortcutRow> Rows);
 
 /// <summary>
-/// The KEYBOARD SHORTCUTS section in Statistics (the user's call, session 46):
-/// every shortcut, grouped. Keep it in step with MainWindow.Shortcuts.cs, the
+/// The Keyboard Shortcuts window (Settings › Keyboard Shortcuts…, since
+/// 2026-12-03; a section of Statistics from session 46): every shortcut, grouped. Keep it in step with MainWindow.Shortcuts.cs, the
 /// global hotkeys and README's table.
 /// </summary>
 public static class ShortcutGuide

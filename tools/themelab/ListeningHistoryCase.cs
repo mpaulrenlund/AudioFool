@@ -121,6 +121,12 @@ internal static partial class Program
         PrintRows("top albums", history.TopAlbums);
         PrintRows("top tracks", history.TopTracks);
         PrintRows("recent", history.Recent);
+        PrintRows("decades", history.Decades);
+        Check(history.Decades.Count > 0 && history.Decades.All(r => r.IsClickable && r.HasBar && r.Filter is not null)
+              && history.Decades.Max(r => r.Fill.Value) == 1,
+            "TRACKS BY DECADE: every row clickable with a bar, the busiest full");
+        Check(history.Decades.Sum(r => int.Parse(r.Value.Split('·')[0].Trim(), System.Globalization.NumberStyles.AllowThousands, System.Globalization.CultureInfo.CurrentCulture)) == vm.StatisticsTracks.Count,
+            "the decades add up to the library's tracks");
 
         Check(history.IsLoaded, "loaded");
         Check(history.Periods.Single(p => p.IsSelected).Label == "Year to Date", "opens on Year to Date");
@@ -243,6 +249,29 @@ internal static partial class Program
         Click(history.TopAlbums, "album");
         Click(history.TopTracks, "song");
         Click(history.Recent, "recent song");
+
+        // A decade row: the choice carries its filter, applied as the main window applies it.
+        {
+            var decade = history.Decades[0];
+            var button = Descendants<Button>(root).First(b => ReferenceEquals(b.DataContext, decade));
+            history.Chosen = null;
+            try
+            {
+                button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
+            }
+            catch (InvalidOperationException)
+            {
+            }
+            Check(history.Chosen is { Filter: { } f } && ReferenceEquals(f, decade.Filter), $"decade '{decade.Label}' chosen with its filter");
+            if (history.Chosen?.Filter is { } filter)
+            {
+                vm.LibraryFilter = filter;
+                Settle(300);
+                Check(vm.LibraryFilter?.Description == filter.Description, $"library narrowed: '{vm.LibraryFilter?.Description}'");
+                vm.LibraryFilter = null;
+                Settle(200);
+            }
+        }
 
         var unmatched = Descendants<Button>(root).First(b => b.DataContext is ListeningRow { IsClickable: false });
         Check(!unmatched.IsEnabled, $"a row the library doesn't hold ('{((ListeningRow)unmatched.DataContext).Label}') is disabled");

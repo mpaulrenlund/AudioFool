@@ -56,6 +56,28 @@ public sealed class LibraryStatistics
 
     public const string UnknownDecade = "Unknown";
 
+    /// <summary>
+    /// Tracks by decade of their Year tag, oldest first, untagged last. On its own
+    /// for Listening History, which shows it since 2026-12-03 (the user's call).
+    /// </summary>
+    public static IReadOnlyList<Slice> DecadesOf(IReadOnlyList<Track> tracks)
+    {
+        var total = tracks.Count;
+        return [.. tracks
+            .GroupBy(t => DecadeOf(t.Year))
+            .OrderBy(g => g.Key ?? int.MaxValue)
+            .Select(g => new Slice(
+                g.Key is { } d ? $"{d}s" : UnknownDecade,
+                g.Count(),
+                Share(g.Count(), total),
+                g.Sum(t => t.FileSize))
+            {
+                Filter = new TrackFilter(
+                    g.Key is { } d2 ? $"From the {d2}s" : "Missing Year",
+                    t => DecadeOf(t.Year) == g.Key),
+            })];
+    }
+
     public static LibraryStatistics Compute(MusicLibrary library)
     {
         var tracks = library.AllTracks;
@@ -92,19 +114,7 @@ public sealed class LibraryStatistics
                     Filter = new TrackFilter(Describe(g.Key), t => Classify(t) == g.Key),
                 })],
 
-            Decades = [.. tracks
-                .GroupBy(t => DecadeOf(t.Year))
-                .OrderBy(g => g.Key ?? int.MaxValue)
-                .Select(g => new Slice(
-                    g.Key is { } d ? $"{d}s" : UnknownDecade,
-                    g.Count(),
-                    Share(g.Count(), total),
-                    g.Sum(t => t.FileSize))
-                {
-                    Filter = new TrackFilter(
-                        g.Key is { } d2 ? $"From the {d2}s" : "Missing Year",
-                        t => DecadeOf(t.Year) == g.Key),
-                })],
+            Decades = DecadesOf(tracks),
 
             TagGaps = [.. TagChecks
                 .Select(c =>

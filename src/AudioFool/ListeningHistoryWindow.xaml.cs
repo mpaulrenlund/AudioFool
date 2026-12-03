@@ -37,6 +37,7 @@ public partial class ListeningHistoryWindow : FluentWindow
         Closed += (_, _) => _viewModel.Dispose();
     }
 
+    /// <summary>A song, album or artist row goes to it; a decade row narrows the library.</summary>
     private void Row_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: ListeningRow { IsClickable: true } row })

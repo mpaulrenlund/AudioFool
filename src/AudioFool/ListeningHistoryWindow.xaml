@@ -6,8 +6,8 @@
                  xmlns:fmt="clr-namespace:AudioFool.Formatting"
                  Title="{Binding Title}"
                  Icon="/Resources/AudioFool.ico"
-                 Width="{theme:Token statistics.width}"
-                 MinWidth="{theme:Token statistics.minWidth}" MinHeight="{theme:Token statistics.minHeight}"
+                 Width="{theme:Token listeningHistory.width}"
+                 MinWidth="{theme:Token listeningHistory.minWidth}" MinHeight="{theme:Token statistics.minHeight}"
                  WindowStartupLocation="Manual"
                  WindowBackdropType="None"
                  ExtendsContentIntoTitleBar="True"
@@ -263,6 +263,17 @@
                                     <ItemsControl x:Name="TopAlbumList" ItemsSource="{Binding TopAlbums}"
                                                   Style="{StaticResource SectionList}" />
                                 </StackPanel>
+                            </HeaderedContentControl>
+
+                            <!-- Moved here from Statistics (the user's call, 2026-12-03): the
+                                 library's tracks, not plays, so it ignores the period. -->
+                            <HeaderedContentControl Style="{StaticResource Section}">
+                                <HeaderedContentControl.Header>
+                                    <TextBlock Text="TRACKS BY DECADE" Style="{StaticResource SectionHeader}" />
+                                </HeaderedContentControl.Header>
+                                <ItemsControl x:Name="DecadeList" ItemsSource="{Binding Decades}"
+                                              Style="{StaticResource SectionList}"
+                                              Margin="{theme:Thickness X=layout.panelHeaderPaddingX, Y=statistics.sectionPaddingY}" />
                             </HeaderedContentControl>
                         </StackPanel>
 

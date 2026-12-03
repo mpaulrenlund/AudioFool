@@ -1612,9 +1612,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         using var covers = new CoverSectionViewModel(this);
         using var pngs = new PngSectionViewModel(this);
         using var cutOffs = new CutOffSectionViewModel(this);
-        var statsVm = new StatisticsViewModel(stats, someHidden) { QualityCheck = quality, CoverCheck = covers, PngCovers = pngs, CutOffCovers = cutOffs, Shortcuts = ShortcutGuide.For(_settings.GlobalHotkeys) };
+        var statsVm = new StatisticsViewModel(stats, someHidden) { QualityCheck = quality, CoverCheck = covers, PngCovers = pngs, CutOffCovers = cutOffs };
         if (new StatisticsWindow(statsVm, owner).ShowDialog() == true && statsVm.Chosen is { } row)
             ApplyStatisticsChoice(row);
+    }
+
+    /// <summary>Settings › Keyboard Shortcuts…: F9–F11 listed only while the global hotkeys are on.</summary>
+    [RelayCommand]
+    private void ShowShortcuts()
+    {
+        if (Application.Current.MainWindow is not { } owner)
+            return;
+
+        new ShortcutsWindow(ShortcutGuide.For(_settings.GlobalHotkeys), owner).ShowDialog();
     }
 
     // ------------------------------------------------------------ quality check

@@ -50,6 +50,11 @@ public partial class MainWindow : FluentWindow
 
         Loaded += OnLoaded;
         SourceInitialized += OnSourceInitialized;
+
+        // The window's hooks are asked last-added first, and WPF-UI's title bar adds
+        // its own as it loads. So the logo's hit test goes in once loading and the
+        // first render are over (Background priority), to be asked before it.
+        AppTitleBar.Loaded += (_, _) => Dispatcher.BeginInvoke(HookLogoHitTest, DispatcherPriority.Background);
         Closing += OnClosing;
         Closed += OnClosed;
 
@@ -361,6 +366,67 @@ public partial class MainWindow : FluentWindow
 
         TitleBarHeader.Margin = new Thickness(Math.Max(0, logoLeft - headerOrigin), 0, 0, 0);
         SearchBox.Width = Math.Max(0, albumsRight - searchLeft);
+
+        // The logo's click area: from the window's left edge to logoHitGap short of
+        // the search box, the title bar's full height (2026-12-03).
+        var slotAbove = Math.Max(0, (n["layout.titleBarHeight"] - LogoSlot.Height) / 2);
+        LogoHitArea.Margin = new Thickness(
+            -Math.Max(0, logoLeft),
+            -slotAbove,
+            -Math.Max(0, n["titleBar.logoToSearchGap"] - n["titleBar.logoHitGap"]),
+            -slotAbove);
+    }
+
+    private const int WM_NCHITTEST = 0x0084;
+    private const int HTCLIENT = 1;
+
+    private void HookLogoHitTest()
+    {
+        var source = System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+        source?.RemoveHook(LogoHitTest); // once, and at the front again if the title bar reloads
+        source?.AddHook(LogoHitTest);
+    }
+
+    /// <summary>
+    /// WPF-UI's title bar tells Windows that anything outside its header's own
+    /// bounds is the caption, so a press there drags the window and never reaches
+    /// WPF. The logo's click area reaches past those bounds, so its points are
+    /// answered here as client first. The window's resize border is left alone,
+    /// so the top-left corner still resizes.
+    /// </summary>
+    private IntPtr LogoHitTest(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg != WM_NCHITTEST || !LogoHitArea.IsVisible || PresentationSource.FromVisual(this) is null)
+            return IntPtr.Zero;
+
+        var screen = new Point((short)((long)lParam & 0xFFFF), (short)(((long)lParam >> 16) & 0xFFFF));
+        var inWindow = PointFromScreen(screen);
+        var border = System.Windows.Shell.WindowChrome.GetWindowChrome(this)?.ResizeBorderThickness
+                     ?? SystemParameters.WindowResizeBorderThickness;
+        if (WindowState != WindowState.Maximized && (inWindow.X < border.Left || inWindow.Y < border.Top))
+            return IntPtr.Zero;
+
+        var inArea = LogoHitArea.PointFromScreen(screen);
+        if (inArea.X < 0 || inArea.Y < 0 || inArea.X >= LogoHitArea.ActualWidth || inArea.Y >= LogoHitArea.ActualHeight)
+            return IntPtr.Zero;
+
+        handled = true;
+        return HTCLIENT;
+    }
+
+    /// <summary>
+    /// A press anywhere in the logo's click area opens the logo's menu, through
+    /// the menu item's own Expand (what UI Automation and the keyboard use).
+    /// </summary>
+    private void LogoHitArea_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(LogoMenuItem)?
+                .GetPattern(System.Windows.Automation.Peers.PatternInterface.ExpandCollapse)
+            is System.Windows.Automation.Provider.IExpandCollapseProvider menu)
+        {
+            menu.Expand();
+            e.Handled = true;
+        }
     }
 
     /// <summary>

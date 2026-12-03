@@ -201,7 +201,13 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="{theme:Token statistics.columnGap}" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="{theme:Token statistics.columnGap}" />
+                        <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
+
+                    <!-- Three columns, the user's grouping (2026-12-03): the files, the
+                         tags, then the covers. Keyboard Shortcuts has had its own window
+                         since then (Settings › Keyboard Shortcuts…). -->
 
                     <StackPanel Grid.Column="0">
                         <HeaderedContentControl Style="{StaticResource Section}">
@@ -264,6 +270,73 @@
                             </StackPanel>
                         </HeaderedContentControl>
 
+
+
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <HeaderedContentControl Style="{StaticResource Section}">
+                            <HeaderedContentControl.Header>
+                                <TextBlock Text="MISSING TAGS" Style="{StaticResource SectionHeader}" />
+                            </HeaderedContentControl.Header>
+                            <StackPanel Margin="{theme:Thickness X=layout.panelHeaderPaddingX, Y=statistics.sectionPaddingY}">
+                                <TextBlock x:Name="TagSummary" Text="{Binding TagSummary}"
+                                           Style="{StaticResource Body}"
+                                           Margin="{theme:Thickness Bottom=statistics.summaryGap}" />
+                                <!-- Yellow, the "off" role (the user's call): a missing tag
+                                     is a gap to fill. Margin 0: the StackPanel pads. -->
+                                <ItemsControl x:Name="TagGapList" ItemsSource="{Binding TagGaps}"
+                                              Style="{StaticResource SectionList}"
+                                              Tag="{DynamicResource color.status.lastFmOff}"
+                                              Margin="0" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+
+                        <!-- Yellow like the missing tags: each is a gap to fix. -->
+                        <HeaderedContentControl Style="{StaticResource Section}">
+                            <HeaderedContentControl.Header>
+                                <TextBlock Text="ALBUMS THAT DISAGREE" Style="{StaticResource SectionHeader}" />
+                            </HeaderedContentControl.Header>
+                            <ItemsControl x:Name="AlbumGapList" ItemsSource="{Binding AlbumGaps}"
+                                          Style="{StaticResource SectionList}"
+                                          Tag="{DynamicResource color.status.lastFmOff}" />
+                        </HeaderedContentControl>
+
+                        <!-- Built as the albums above; a row shows only the tracks that differ. -->
+                        <HeaderedContentControl Style="{StaticResource Section}">
+                            <HeaderedContentControl.Header>
+                                <TextBlock Text="ARTIST VS ALBUM ARTIST" Style="{StaticResource SectionHeader}" />
+                            </HeaderedContentControl.Header>
+                            <ItemsControl x:Name="ArtistGapList" ItemsSource="{Binding ArtistGaps}"
+                                          Style="{StaticResource SectionList}"
+                                          Tag="{DynamicResource color.status.lastFmOff}" />
+                        </HeaderedContentControl>
+
+                        <!--
+                            Numbers written like "01": one row, since Remove Leading Zeros
+                            fixes all four together; a row shows only those tracks. The
+                            line above it shows only while some tracks aren't checked yet.
+                        -->
+                        <HeaderedContentControl Style="{StaticResource Section}">
+                            <HeaderedContentControl.Header>
+                                <TextBlock Text="LEADING ZEROS" Style="{StaticResource SectionHeader}" />
+                            </HeaderedContentControl.Header>
+                            <StackPanel Margin="{theme:Thickness X=layout.panelHeaderPaddingX, Y=statistics.sectionPaddingY}">
+                                <TextBlock x:Name="LeadingZeroNote" Text="{Binding LeadingZeroNote}"
+                                           Style="{StaticResource Body}"
+                                           Margin="{theme:Thickness Bottom=statistics.summaryGap}"
+                                           Visibility="{Binding LeadingZeroNote, Converter={StaticResource NullToCollapsed}}" />
+                                <ItemsControl x:Name="LeadingZeroList" ItemsSource="{Binding LeadingZeros}"
+                                              Style="{StaticResource SectionList}"
+                                              Tag="{DynamicResource color.status.lastFmOff}"
+                                              Margin="0" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+
+
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="4">
                         <!--
                             Songs carrying the cover more than once. Live, as the Quality
                             Check is, and built the same way. Yellow: something to fix.
@@ -335,129 +408,7 @@
                                               Margin="{theme:Thickness Bottom=statistics.sectionPaddingY}" />
                             </StackPanel>
                         </HeaderedContentControl>
-                    </StackPanel>
 
-                    <StackPanel Grid.Column="2">
-                        <HeaderedContentControl Style="{StaticResource Section}">
-                            <HeaderedContentControl.Header>
-                                <TextBlock Text="MISSING TAGS" Style="{StaticResource SectionHeader}" />
-                            </HeaderedContentControl.Header>
-                            <StackPanel Margin="{theme:Thickness X=layout.panelHeaderPaddingX, Y=statistics.sectionPaddingY}">
-                                <TextBlock x:Name="TagSummary" Text="{Binding TagSummary}"
-                                           Style="{StaticResource Body}"
-                                           Margin="{theme:Thickness Bottom=statistics.summaryGap}" />
-                                <!-- Yellow, the "off" role (the user's call): a missing tag
-                                     is a gap to fill. Margin 0: the StackPanel pads. -->
-                                <ItemsControl x:Name="TagGapList" ItemsSource="{Binding TagGaps}"
-                                              Style="{StaticResource SectionList}"
-                                              Tag="{DynamicResource color.status.lastFmOff}"
-                                              Margin="0" />
-                            </StackPanel>
-                        </HeaderedContentControl>
-
-                        <!-- Yellow like the missing tags: each is a gap to fix. -->
-                        <HeaderedContentControl Style="{StaticResource Section}">
-                            <HeaderedContentControl.Header>
-                                <TextBlock Text="ALBUMS THAT DISAGREE" Style="{StaticResource SectionHeader}" />
-                            </HeaderedContentControl.Header>
-                            <ItemsControl x:Name="AlbumGapList" ItemsSource="{Binding AlbumGaps}"
-                                          Style="{StaticResource SectionList}"
-                                          Tag="{DynamicResource color.status.lastFmOff}" />
-                        </HeaderedContentControl>
-
-                        <!-- Built as the albums above; a row shows only the tracks that differ. -->
-                        <HeaderedContentControl Style="{StaticResource Section}">
-                            <HeaderedContentControl.Header>
-                                <TextBlock Text="ARTIST VS ALBUM ARTIST" Style="{StaticResource SectionHeader}" />
-                            </HeaderedContentControl.Header>
-                            <ItemsControl x:Name="ArtistGapList" ItemsSource="{Binding ArtistGaps}"
-                                          Style="{StaticResource SectionList}"
-                                          Tag="{DynamicResource color.status.lastFmOff}" />
-                        </HeaderedContentControl>
-
-                        <!--
-                            Numbers written like "01": one row, since Remove Leading Zeros
-                            fixes all four together; a row shows only those tracks. The
-                            line above it shows only while some tracks aren't checked yet.
-                        -->
-                        <HeaderedContentControl Style="{StaticResource Section}">
-                            <HeaderedContentControl.Header>
-                                <TextBlock Text="LEADING ZEROS" Style="{StaticResource SectionHeader}" />
-                            </HeaderedContentControl.Header>
-                            <StackPanel Margin="{theme:Thickness X=layout.panelHeaderPaddingX, Y=statistics.sectionPaddingY}">
-                                <TextBlock x:Name="LeadingZeroNote" Text="{Binding LeadingZeroNote}"
-                                           Style="{StaticResource Body}"
-                                           Margin="{theme:Thickness Bottom=statistics.summaryGap}"
-                                           Visibility="{Binding LeadingZeroNote, Converter={StaticResource NullToCollapsed}}" />
-                                <ItemsControl x:Name="LeadingZeroList" ItemsSource="{Binding LeadingZeros}"
-                                              Style="{StaticResource SectionList}"
-                                              Tag="{DynamicResource color.status.lastFmOff}"
-                                              Margin="0" />
-                            </StackPanel>
-                        </HeaderedContentControl>
-
-                        <HeaderedContentControl Style="{StaticResource Section}">
-                            <HeaderedContentControl.Header>
-                                <TextBlock Text="TRACKS BY DECADE" Style="{StaticResource SectionHeader}" />
-                            </HeaderedContentControl.Header>
-                            <ItemsControl x:Name="DecadeList" ItemsSource="{Binding Decades}"
-                                          Style="{StaticResource SectionList}" />
-                        </HeaderedContentControl>
-
-                        <!--
-                            A help guide, not figures (the user's call): no bars, nothing
-                            to click. Keys in a column the width of the longest (shared
-                            across every group), in the row-label text; what they do in
-                            the grey detail text. Group titles in the section-header style.
-                        -->
-                        <HeaderedContentControl Style="{StaticResource Section}">
-                            <HeaderedContentControl.Header>
-                                <TextBlock Text="KEYBOARD SHORTCUTS" Style="{StaticResource SectionHeader}" />
-                            </HeaderedContentControl.Header>
-                            <ItemsControl x:Name="ShortcutList" ItemsSource="{Binding Shortcuts}"
-                                          Focusable="False" Grid.IsSharedSizeScope="True"
-                                          AlternationCount="{Binding Shortcuts.Count}"
-                                          Margin="{theme:Thickness X=layout.panelHeaderPaddingX, Y=statistics.sectionPaddingY}">
-                                <ItemsControl.ItemContainerStyle>
-                                    <Style TargetType="ContentPresenter">
-                                        <Setter Property="Margin" Value="{theme:Thickness Top=statistics.summaryGap}" />
-                                        <Style.Triggers>
-                                            <Trigger Property="ItemsControl.AlternationIndex" Value="0">
-                                                <Setter Property="Margin" Value="0" />
-                                            </Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ItemsControl.ItemContainerStyle>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Title}" Style="{StaticResource SectionHeader}"
-                                                       Margin="{theme:Thickness Bottom=statistics.rowGap}" />
-                                            <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Grid Margin="{theme:Thickness Bottom=statistics.rowGap}">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="ShortcutKeys" />
-                                                                <ColumnDefinition Width="{theme:Token statistics.columnGap}" />
-                                                                <ColumnDefinition Width="*" />
-                                                            </Grid.ColumnDefinitions>
-                                                            <TextBlock Grid.Column="0" Text="{Binding Keys}"
-                                                                       Style="{DynamicResource type.songTitle}"
-                                                                       VerticalAlignment="Center" />
-                                                            <TextBlock Grid.Column="2" Text="{Binding Does}"
-                                                                       Style="{DynamicResource type.albumMeta}"
-                                                                       TextWrapping="Wrap" TextTrimming="None"
-                                                                       VerticalAlignment="Center" />
-                                                        </Grid>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </HeaderedContentControl>
                     </StackPanel>
                 </Grid>
             </StackPanel>

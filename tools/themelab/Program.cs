@@ -1263,6 +1263,74 @@ internal static partial class Program
                         + $"{hit?.GetType().Name ?? "<nothing>"}, inside the MenuItem={reachesItem}");
                 }
 
+                // The logo's click area (2026-12-03): every point of the title bar
+                // left of the search box, hit-tested; the box of those that reach
+                // the logo menu (the item, or anything named LogoHitArea).
+                {
+                    var search = (FrameworkElement)main.FindName("SearchBox");
+                    var searchLeft = search.TranslatePoint(new Point(0, 0), main).X;
+                    var barHeight = ((FrameworkElement)main.FindName("AppTitleBar")).ActualHeight;
+                    var itemBox = item.TransformToAncestor(main).TransformBounds(new Rect(item.RenderSize));
+                    var logo = (FrameworkElement)main.FindName("BrandMark");
+                    var logoBox = logo.TransformToAncestor(main).TransformBounds(new Rect(logo.RenderSize));
+                    double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+                    var count = 0;
+                    // Windows asks first (WM_NCHITTEST, sent, as a real click's would
+                    // be): only a point it calls client (1) reaches WPF at all;
+                    // WPF-UI's title bar answers caption (2) for a drag.
+                    var hwnd = new System.Windows.Interop.WindowInteropHelper(main).Handle;
+                    var captionOnly = 0;
+                    var ncCounts = new SortedDictionary<int, int>();
+                    for (var y = 0.5; y < barHeight; y++)
+                        for (var x = 0.5; x < searchLeft; x++)
+                        {
+                            var screen = main.PointToScreen(new Point(x, y));
+                            var lp = (IntPtr)((((int)screen.Y & 0xFFFF) << 16) | ((int)screen.X & 0xFFFF));
+                            var nc = (int)NcSend(hwnd, 0x0084, IntPtr.Zero, lp);
+                            ncCounts[nc] = ncCounts.GetValueOrDefault(nc) + 1;
+                            var reaches = false;
+                            for (var node = main.InputHitTest(new Point(x, y)) as DependencyObject; node is not null; node = VisualTreeHelper.GetParent(node))
+                                if (ReferenceEquals(node, item) || (node as FrameworkElement)?.Name == "LogoHitArea")
+                                {
+                                    reaches = true;
+                                    break;
+                                }
+                            if (!reaches)
+                                continue;
+                            if (nc != 1)
+                            {
+                                captionOnly++;
+                                continue;
+                            }
+                            count++;
+                            minX = Math.Min(minX, x); maxX = Math.Max(maxX, x);
+                            minY = Math.Min(minY, y); maxY = Math.Max(maxY, y);
+                        }
+                    Console.WriteLine($"menu: title bar {barHeight:0.#} tall, search box from x {searchLeft:0.#}; logo {logoBox}; item {itemBox}");
+                    Console.WriteLine(count == 0
+                        ? "menu: click area <none>"
+                        : $"menu: click area x {minX - 0.5:0}..{maxX + 0.5:0}, y {minY - 0.5:0}..{maxY + 0.5:0} ({maxX - minX + 1:0} x {maxY - minY + 1:0}, {count} px)");
+                    {
+                        // A press in the click area, away from the logo, opens the menu
+                        // as a press on the logo does (the area hands it on).
+                        var area = (FrameworkElement)main.FindName("LogoHitArea");
+                        item.IsSubmenuOpen = false;
+                        Settle(100);
+                        var press = new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, System.Windows.Input.MouseButton.Left)
+                        {
+                            RoutedEvent = UIElement.MouseLeftButtonDownEvent,
+                            Source = area,
+                        };
+                        area.RaiseEvent(press);
+                        Settle(200);
+                        Console.WriteLine($"menu: a press in the click area opens the menu: {item.IsSubmenuOpen}; mouse held by {System.Windows.Input.Mouse.Captured?.GetType().Name ?? "<nobody>"}, focus within {item.IsKeyboardFocusWithin}");
+                        item.IsSubmenuOpen = false;
+                        Settle(100);
+                    }
+                    Console.WriteLine("menu: Windows' answers left of the search box (1 client, 2 caption, 10+ edges): " + string.Join(", ", ncCounts.Select(kv => $"{kv.Key}={kv.Value}")));
+                    Console.WriteLine($"menu: {captionOnly} px reach the logo menu in WPF but Windows calls them the title bar (a drag)");
+                }
+
                 // Walk the MenuItem's visuals: something in WPF-UI's template clips
                 // the header, so print every element's size, explicit height limits
                 // and clip geometry.
@@ -1306,7 +1374,7 @@ internal static partial class Program
                 Console.WriteLine($"menu: ExpandCollapse pattern={(pattern is null ? "<none>" : "yes")}");
                 pattern?.Expand();
                 Settle(200);
-                Console.WriteLine($"menu: IsSubmenuOpen={item.IsSubmenuOpen}");
+                Console.WriteLine($"menu: IsSubmenuOpen={item.IsSubmenuOpen}; mouse held by {System.Windows.Input.Mouse.Captured?.GetType().Name ?? "<nobody>"}, focus within {item.IsKeyboardFocusWithin}");
                 foreach (var child in item.Items)
                 {
                     if (child is System.Windows.Controls.MenuItem mi)
@@ -2267,6 +2335,77 @@ internal static partial class Program
                 Console.WriteLine($"  cover frame at {p.X:0.#},{p.Y:0.#} size {frame.ActualWidth:0.#}  border {frame.BorderBrush}  selected={item.IsSelected}");
             }
         }
+        else if (which == "shortcuts")
+        {
+            // --window shortcuts [--nohotkeys] (2026-12-03): Settings › Keyboard
+            // Shortcuts…, the guide that was a section of Statistics.
+            var ok = true;
+            void Check(bool good, string what)
+            {
+                ok &= good;
+                Console.WriteLine($"  {(good ? "OK" : "WRONG")}: {what}");
+            }
+
+            var hotkeys = Arg(args, "--nohotkeys") is null;
+            var groups = ShortcutGuide.For(hotkeys);
+            var dialog = new ShortcutsWindow(groups, main);
+            dialog.ApplyTemplate();
+            var root = (FrameworkElement)dialog.Content;
+            var bar = Descendants<Wpf.Ui.Controls.TitleBar>(root).First();
+            double height = 0;
+            for (var pass = 0; pass < 2; pass++) // again once settled: the first measure can come up short
+            {
+                root.Measure(new Size(w, double.PositiveInfinity));
+                height = Math.Ceiling(root.DesiredSize.Height);
+                root.Arrange(new Rect(0, 0, w, height));
+                root.UpdateLayout();
+                if (pass == 0)
+                {
+                    RaiseLoaded(bar);
+                    Settle(400);
+                }
+            }
+            Save(root, outPath, w, height, scale);
+            Console.WriteLine($"shortcuts hotkeys={hotkeys}: title '{dialog.Title}', size {w}x{height}");
+            PrintTitleBar(bar, root);
+
+            var titles = groups.Select(g => g.Title).ToList();
+            Check(titles.SequenceEqual(hotkeys ? ["PLAYBACK", "LIBRARY", "WINDOWS", "FROM ANY APP"] : ["PLAYBACK", "LIBRARY", "WINDOWS"]),
+                "groups: " + string.Join(", ", titles));
+            var panels = Descendants<System.Windows.Controls.HeaderedContentControl>(root).ToList();
+            Check(panels.Count == groups.Count, $"one panel per group ({panels.Count})");
+
+            var keyTexts = Descendants<System.Windows.Controls.TextBlock>(root)
+                .Where(t => t.DataContext is ShortcutRow && t.Text == ((ShortcutRow)t.DataContext).Keys).ToList();
+            var doesTexts = Descendants<System.Windows.Controls.TextBlock>(root)
+                .Where(t => t.DataContext is ShortcutRow && t.Text == ((ShortcutRow)t.DataContext).Does).ToList();
+            var rows = groups.Sum(g => g.Rows.Count);
+            Check(keyTexts.Count == rows && doesTexts.Count == rows, $"{rows} rows drawn");
+            var doesX = doesTexts.Select(t => Math.Round(t.TranslatePoint(new Point(0, 0), root).X, 1)).Distinct().ToList();
+            Check(doesX.Count == 1, $"descriptions line up across groups at x {string.Join("/", doesX)}");
+            var lineHeight = doesTexts.Min(t => t.ActualHeight);
+            var wrapped = doesTexts.Where(t => t.ActualHeight > lineHeight * 1.5).Select(t => ((ShortcutRow)t.DataContext).Keys).ToList();
+            Check(wrapped.Count == 0, $"no description wraps{(wrapped.Count > 0 ? ": " + string.Join(", ", wrapped) : "")}");
+            var widest = doesTexts.Max(t => t.DesiredSize.Width);
+            Console.WriteLine($"  key column ends at {doesX[0]:0.#}; widest description {widest:0.#}; one line {lineHeight:0.#}");
+
+            var close = (System.Windows.Controls.Button)dialog.FindName("CloseButton");
+            var closeBox = close.TransformToAncestor(root).TransformBounds(new Rect(close.RenderSize));
+            Check(closeBox.Bottom <= height && closeBox.Height > 0, $"Close at {closeBox}");
+            Check(!Descendants<FrameworkElement>(root).Any(e => e.ToolTip is not null), "no tooltips");
+
+            // The Settings submenu: alphabetical, with Keyboard Shortcuts… after History Sync….
+            var settingsItem = (System.Windows.Controls.MenuItem)main.FindName("SettingsMenuItem");
+            var headers = settingsItem.Items.OfType<System.Windows.Controls.MenuItem>().Select(m => m.Header as string).ToList();
+            Check(headers.SequenceEqual(["Find and Replace…", "History Sync…", "Keyboard Shortcuts…", "Libraries"]),
+                "Settings submenu: " + string.Join(", ", headers));
+            Check(settingsItem.Items.OfType<System.Windows.Controls.MenuItem>().First(m => (m.Header as string) == "Keyboard Shortcuts…").Command == vm.ShowShortcutsCommand,
+                "Keyboard Shortcuts… runs ShowShortcutsCommand");
+
+            Console.WriteLine(ok ? "ALL OK" : "SOMETHING WRONG");
+            if (!ok)
+                Environment.ExitCode = 1;
+        }
         else if (which == "historysync")
         {
             // --window historysync --state off|synced|failing|syncing (2026-12-02).
@@ -2658,7 +2797,7 @@ internal static partial class Program
                 foreach (var folder in matched.Select(t => Path.GetDirectoryName(t.FilePath)).Distinct().Take(20))
                     Console.WriteLine($"    {folder}");
             }
-            var statsVm = new StatisticsViewModel(stats, someFoldersHidden: Arg(args, "--hidden") is not null) { QualityCheck = quality, CoverCheck = covers, PngCovers = pngs, CutOffCovers = cutOffs, Shortcuts = ShortcutGuide.For(Arg(args, "--nohotkeys") is null) };
+            var statsVm = new StatisticsViewModel(stats, someFoldersHidden: Arg(args, "--hidden") is not null) { QualityCheck = quality, CoverCheck = covers, PngCovers = pngs, CutOffCovers = cutOffs };
             Console.WriteLine($"  [extra covers] {covers.Summary}  button '{covers.ButtonText}' enabled={covers.CanToggle}");
             foreach (var r in covers.Rows) Console.WriteLine($"    {r.Label,-32} {r.Value,-30} clickable={r.IsClickable}  ({r.Detail})");
             Console.WriteLine($"  [quality check] {quality.Summary}  button '{quality.ButtonText}' enabled={quality.CanToggle}");
@@ -2678,7 +2817,7 @@ internal static partial class Program
             Rows("artist vs album artist", statsVm.ArtistGaps);
             Rows("leading zeros", statsVm.LeadingZeros);
             Console.WriteLine($"    note: {statsVm.LeadingZeroNote ?? "<none>"}  clickable={statsVm.LeadingZeros[0].IsClickable}");
-            Rows("decades", statsVm.Decades);
+            Console.WriteLine("  tiles: " + string.Join(" · ", statsVm.Tiles.Select(t => $"{t.Label} {t.Value}")));
 
             // Never shown, for the same reason as the tag dialog above.
             var dialog = new StatisticsWindow(statsVm, main);
