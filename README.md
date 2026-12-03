@@ -290,6 +290,9 @@ press play again: the queue is still there, under the new letter if it changed.
 
 ## Keyboard shortcuts
 
+Logo menu › Settings › **Keyboard Shortcuts…** lists them all in the app (a section of
+Library Statistics until 2026-12-03).
+
 **Global** — these work from any application, whether AudioFool has focus or not:
 
 | Key | Does |
@@ -500,6 +503,9 @@ Logo menu → **Listening History** (or **Ctrl+Y**) shows it, laid out like Stat
   1,040 min", with bars measured by plays against the first.
 - **RECENTLY PLAYED**: the last 20 plays, newest first, whatever the period; plays from
   the phone end in "· Phone".
+- **TRACKS BY DECADE**, under TOP ALBUMS: the library's tracks by the decade of their
+  Year tag, whatever the period (it counts the library, not plays). A click narrows the
+  library to that decade, as Library Statistics' rows do.
 - **The line beside Close** says whether the phone's plays are included and when they
   were last fetched.
 
@@ -1312,7 +1318,8 @@ with a bot check.
 **Library statistics.** Logo menu → **Library Statistics** opens a summary of the library:
 totals, the five artists with the most tracks, the split by file type and by audio
 quality (hi-res, CD-quality, DSD, and lossy above or below 256 kbps), which tags are
-most often missing, and tracks by decade. It counts the same tracks the status bar
+most often missing, and the cover checks, in three columns. Tracks by decade moved to
+[Listening History](#listening-history) on 2026-12-03. It counts the same tracks the status bar
 does, so folders unchecked under Libraries are left out. The cover-art row counts
 folder images only; embedded artwork is not cached, so it cannot be counted without
 opening every file.

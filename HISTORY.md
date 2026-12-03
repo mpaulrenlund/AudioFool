@@ -5175,6 +5175,39 @@ measurements and what each piece verified. Committed `87f7574`.
   Also offered, not picked: asking for administrator rights (UAC) for the swap only, to
   allow an install under Program Files.
 
+### 2026-12-03: session 86, Statistics in three columns; Keyboard Shortcuts window; the logo's click area
+
+Three UI changes, each planned, approved by the user as offered, built, checked in
+ThemeLab in Light and Dark, and installed. The user hasn't seen them in the app yet. The
+design decisions are in `design/progress.md`.
+
+- **Library Statistics reorganised.** The tiles are Artists, Albums, Tracks, Playtime,
+  On Disk (the user's order and wording). Three columns, in the user's grouping: files
+  (File Types, Audio Quality, Quality Check), tags (Missing Tags, Albums That Disagree,
+  Artist Vs Album Artist, Leading Zeros), covers (Extra Covers, PNG Covers, Cut-Off
+  Covers). The window widened from 900 to 1,200 px (minimum 960); Listening History got
+  its own size tokens and stays 900.
+- **Tracks by Decade moved to Listening History**, under Top Albums. It still counts
+  the library's tracks, not plays, so it ignores the period, and a click still narrows
+  the library (`LibraryStatistics.DecadesOf`, `ListeningRow.Filter`). **Offered, not
+  picked:** counting plays per decade for the chosen period instead.
+- **Keyboard Shortcuts got a window of its own**: Logo menu › Settings › Keyboard
+  Shortcuts…, 640 px wide (`ShortcutsWindow`), with one panel per group and every
+  description on one line. It left Statistics, where in the narrower third column five
+  descriptions had wrapped. No shortcut key of its own.
+- **The logo menu's click area** (the user: "way too many misclicks"; nothing to change
+  visually). The item's own target was 32 × 28, smaller than the logo. An invisible
+  area behind it now reaches from the window's left edge to 10 px short of the search
+  box (`titleBar.logoHitGap`), and the title bar's full height: 77 × 44. WPF-UI calls
+  everything outside its header's bounds the caption, so the area needed a WM_NCHITTEST
+  hook that answers before WPF-UI's. An `HwndSource` asks its hooks last-added first,
+  and only adding it after the title bar had loaded worked (*Title bar layout* in
+  `docs/architecture.md`). The resize border is untouched. Renders before and after
+  are pixel-identical in both themes. `ThemeLab --menu 1` now measures the click area
+  with Windows' own hit test.
+- **Checks**: 1,303 tests. ThemeLab `--window stats`, `--window listening` (new decade
+  checks), `--window shortcuts` (new) and `--menu 1` (extended).
+
 ## Reference notes retired from the handoff
 
 

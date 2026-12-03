@@ -244,6 +244,23 @@ part worth understanding:
 - **The search box width is chosen so its right edge does not move.** At 406 px it ends
   at x=481 in a 1100 px window, exactly where the old 333 px box ended — level with the
   Albums panel's right edge. Change the logo or the menu padding and re-measure it.
+- **The logo's click area** (2026-12-03, the user's misclicks): WPF-UI's template leaves
+  the item's own target 32 × 28, smaller than the mark. A transparent `LogoHitArea`
+  behind the item runs out from the slot by negative margins (set in `AlignTitleBar`)
+  to the window's left edge, `titleBar.logoHitGap` short of the search box, and the
+  title bar's full height. A press on it calls the item's Expand, as UI Automation
+  does (a re-raised mouse press didn't open the menu in ThemeLab), so the menu opens
+  where it always did and holds the mouse the same way.
+- **WPF-UI's title bar calls everything outside its header's bounds the caption**,
+  answering WM_NCHITTEST before WPF sees the press, so most of that area dragged the
+  window. `MainWindow.LogoHitTest` answers client for it first. An `HwndSource`'s hooks
+  are asked **last-added first**, and WPF-UI adds its own as the title bar loads, so
+  this one is (re)added at Background priority after the title bar's `Loaded`; added
+  any earlier (SourceInitialized, or Loaded priority) it came out behind WPF-UI's and
+  did nothing. `WindowChrome.IsHitTestVisibleInChrome` didn't help either. The
+  window's resize border (3 px at 100%) is left alone, so the corner still resizes.
+  `ThemeLab --menu 1` measures all this: it sends WM_NCHITTEST for every point left of
+  the search box and prints the click area (77 × 44 since, 32 × 28 before).
 - **`FontWeight` stays on the top-level `MenuItem`** even though its header is now a
   spacer: menu items inherit it, so removing it would quietly un-bold every submenu item.
 

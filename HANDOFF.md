@@ -1,6 +1,6 @@
 # AudioFool — session handoff
 
-Updated 2026-12-03 (the home PC's in-app update error). Read this alongside
+Updated 2026-12-03 (session 86: Statistics, Keyboard Shortcuts, the logo's click area). Read this alongside
 `README.md`: the README covers *how the app works*, this covers *where things stand and
 what is open*. How-to and reference notes are in `docs/` (index at the end); read a file
 only when its line says so. What each past session changed, and why, is in
@@ -71,6 +71,11 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
 - The full notes of sessions 66–77 are in `HISTORY.md`; the handoff's old session list
   is there too, under *Retired from HANDOFF.md, 2026-11-11*.
 
+**Session 86** (built, installed, committed in this wrap-up; **not yet seen by the user**):
+Library Statistics in three columns with the user's tile order; Tracks by Decade moved to
+Listening History; Settings › Keyboard Shortcuts… as its own window; the logo menu's
+click area 77 × 44 (was 32 × 28). What to try: next step 2. `HISTORY.md`, *session 86*.
+
 **Released in v0.13.0 and installed:** session 85, Listening History (`1ad26d4`,
 **confirmed by the user**); session 84, Lyrics, and 83, the cover viewer's zoom; session 82,
 the UI/UX review's fixes (`d751f15`; `design/ux-review.md` *Status* has what's open). Sessions
@@ -123,6 +128,9 @@ about step 1 (ask; don't re-explain), then step 2, then step 3, then which of 4 
    on a song with many comments; the closest results offered for a soundtrack or
    instrumental. A design note from the user means the usual plan-then-approve loop.
 2. **Ask the user to try what was checked off-screen only:**
+   - **Session 86:** a click just beside or above the logo opens the menu (and the corner
+     still resizes the window); Statistics' three columns; Tracks by Decade in Listening
+     History (a click filters); Settings › Keyboard Shortcuts….
    - **Session 84:** Lyrics on a playing song (the lit line, the follow, the wheel pausing
      it), a click on a line of another song (starts it there), a song with a .lrc file,
      one with lyrics only online (LRCLIB), and Ctrl+K.
