@@ -52,9 +52,9 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
 
 ## State at handoff
 
-- **1,296 tests** pass. **Last release: v0.12.0** (2026-11-20, tag on `2fff6ad`):
-  everything through the update check. Its download, install and restart can first be
-  tried for real from the release after it.
+- **1,303 tests** pass. **Last release: v0.13.0** (2026-12-03, tag on `7e54514`):
+  Listening History on its own record, History Sync, Lyrics, cover zoom, Last.fm removed.
+  The update check's download, install and restart can be tried for real from v0.12.0.
 - **Flaky tests:** the "allocates nothing" tests (`VisualizerFeedTests.A_frame_allocates_nothing`,
   `SampleTapTests.Copying_a_block_allocates_nothing`, before them `LiveSpectrumTests`)
   fail now and then and pass on a rerun. Whether to chase it was asked in session 79,
@@ -68,10 +68,9 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
 
 **Built and installed, not yet seen by the user** (what to try: next step 2):
 
-- **Session 85 (built, not installed; uncommitted)**: Last.fm removed; Listening History on
-  AudioFool's own record, synced with the phone through a private GitHub repository
-  (Settings › History Sync…). `docs/listening-history.md` (the contract with the phone
-  app); design/progress.md; README *Listening History*. Phone side not built (step 0).
+- **Session 85** (released in v0.13.0): Listening History on AudioFool's own record,
+  synced with the phones through `mpaulrenlund/audiofool-listens`; Last.fm removed and its
+  history imported. HISTORY.md, *session 85*; `docs/listening-history.md`.
 - **Session 84 (built, not yet installed; uncommitted)**: the Lyrics window (right-click a
   song → Lyrics…, Ctrl+K; the song menu now Analyze, Edit Tags, Genius, Lyrics). Spec
   §6.10; design/progress.md, *The Lyrics window*; docs/architecture.md.
@@ -130,11 +129,9 @@ Standing preferences from the user that the code doesn't show:
 Open items only; finished ones are in `HISTORY.md`. Open a session with step 0, then ask
 about step 1 (ask; don't re-explain), then step 2, then step 3, then which of 4 and 5.
 
-0. **Listening History, the rest** (session 85): the user makes the repository and token
-   and enters them in History Sync (a failed sync logs `history: sync failed` in
-   `playback.log`); the **phone app's side** in `C:\AudioFool-Android`, from
-   `docs/listening-history.md` (device `phone`; its screen needs a UI plan first; remove its
-   Last.fm); then install and try the desktop windows.
+0. **Listening History** (session 85): set up, imported and in use on the desktop and
+   both phones. A newer Last.fm export only matters for plays made before a phone had
+   0.25.0 (`tools/lastfm-import`, `docs/listening-history.md`).
 1. **Ask how the Genius window went** (session 75; installed, never seen by the user).
    Right-click a song → Genius…, or Ctrl+G. Worth hearing about: a song it matched to
    the wrong page, or missed though Genius has it (the fix is in `GeniusMatch`, see

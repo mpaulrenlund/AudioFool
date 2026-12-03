@@ -5122,6 +5122,38 @@ measurements and what each piece verified. Committed `87f7574`.
   the same list as v0.11.0; GitHub's `releases/latest` answers v0.12.0 with the zip the
   update check looks for. Sessions 80 and 81's own notes are still to be written here.
 
+### 2026-12-02: session 85, Listening History on AudioFool's own record; Last.fm removed
+
+- **Why**: Last.fm put reading a user's history behind Pro on 2026-12-01. The user asked
+  for AudioFool's own listening history from both apps, with plays and minutes, and
+  Last.fm replaced completely. Their calls: sync through a private GitHub repository, a
+  play = a minute heard (a shorter song to its end), Last Month = 30 days, Last Year =
+  the previous calendar year.
+- **Built**: `Core/History` (the record, `ListenTracker`/`ListenRecorder`, month files
+  per device in `%LOCALAPPDATA%\AudioFool\listens\`, `ListenStats`, `GitHubContents` and
+  `ListenSync`); Listening History rebuilt on it; Settings › History Sync… in place of the
+  Last.fm window; Last.fm's code, chip, settings and tests removed. Contract with the
+  phone: `docs/listening-history.md`. Commit `1ad26d4` (with session 84's Lyrics and art
+  zoom, never committed until then).
+- **Live**: the repository `mpaulrenlund/audiofool-listens` (private; created with `gh`
+  after the user signed in as mpaulrenlund; `gh` left active as marcusrenlund). The first
+  real sync uploaded `desktop-2026-12.json` and read back identical.
+- **Last.fm history imported** with `tools/lastfm-import` from the user's lastfm-to-csv
+  export: 13,220 scrobbles (7 Dec 2025 to 2 Dec 2026) as `lastfm-<month>.json`, minutes
+  estimated from library lengths (83% matched, the rest the average). The first import
+  merged 1,005 pairs of scrobbles sharing a second; fixed (a millisecond apart) and
+  replaced with `--replace` before the desktop had pulled it. Year to Date in the app
+  (12,492 plays) matched a count straight from the CSV.
+- **AudioFool-Android**: planned in its `docs/listening-history-plan.md` and built in its
+  own session (its 0.25.0, on both phones, sync confirmed by the user).
+
+### 2026-12-03: v0.13.0 released
+
+- **Released v0.13.0** at the user's request (version and notes OK'd as drafted):
+  Listening History on its own record with History Sync, Lyrics, the cover viewer's zoom,
+  the UI/UX review's fixes, Last.fm removed. Version commit `7e54514` (the tag's),
+  60.9 MB zip, 19 files, the same list as v0.12.0. 1,303 tests passed.
+
 ## Reference notes retired from the handoff
 
 
