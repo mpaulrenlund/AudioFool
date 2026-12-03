@@ -1,6 +1,6 @@
 # AudioFool — session handoff
 
-Updated 2026-11-24 (session 82, a UI/UX review and its fix round). Read this alongside
+Updated 2026-12-03 (the home PC's in-app update error). Read this alongside
 `README.md`: the README covers *how the app works*, this covers *where things stand and
 what is open*. How-to and reference notes are in `docs/` (index at the end); read a file
 only when its line says so. What each past session changed, and why, is in
@@ -55,6 +55,11 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
 - **1,303 tests** pass. **Last release: v0.13.0** (2026-12-03, tag on `7e54514`):
   Listening History on its own record, History Sync, Lyrics, cover zoom, Last.fm removed.
   The update check's download, install and restart can be tried for real from v0.12.0.
+- **In-app update on the home PC** failed for v0.13.0 ("Access to the path is denied"):
+  its copy ran from a folder AudioFool couldn't rename files in. The user moved it to
+  `%LOCALAPPDATA%\Programs\AudioFool`; Refresh is to be tried again on the next release.
+  A pre-check naming the folder was offered and turned down for now (`HISTORY.md`,
+  2026-12-03).
 - **Flaky tests:** the "allocates nothing" tests (`VisualizerFeedTests.A_frame_allocates_nothing`,
   `SampleTapTests.Copying_a_block_allocates_nothing`, before them `LiveSpectrumTests`)
   fail now and then and pass on a rerun. Whether to chase it was asked in session 79,
@@ -76,7 +81,8 @@ lines that stood here are in `HISTORY.md`, *Retired from HANDOFF.md, 2026-12-03*
 **Waiting on the user:** which of the UI/UX review's open items to take next (its
 *Status*, `design/ux-review.md`); how the equalizer went (step 2); how the Genius window went
 (step 1); whether the close X has ignored a click since the safety net (step 3); whether
-to chase the flaky "allocates nothing" tests.
+to chase the flaky "allocates nothing" tests; how the home PC's in-app update goes on the
+next release.
 
 **Known open bugs:** the close X that sometimes ignores clicks (step 3; a safety net
 covers it); the small items under step 5.

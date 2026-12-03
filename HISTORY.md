@@ -5158,6 +5158,23 @@ measurements and what each piece verified. Committed `87f7574`.
   the six periods, a short song as a play when heard to its end, 0.13.0 and its notes);
   nothing was turned down. Lyrics (session 84) is still to be tried by the user.
 
+### 2026-12-03: the in-app update's "Access to the path is denied" on the home PC
+
+- **The first real in-app update** (v0.12.0 → v0.13.0, logo menu → Refresh) on the user's
+  home PC failed: "Couldn't install AudioFool v0.13.0. Access to the path is denied.
+  Nothing was changed." No code changed this session.
+- **Cause:** the rename of an installed file to `.old` in `UpdateInstaller.Swap`. Checked
+  with a .NET 10 probe against a folder denied delete/write: only `File.Move` gives that
+  message without a path; `File.Copy` and `File.Create` name the file. So Windows refused
+  to let AudioFool rename its own files where it ran from: a protected folder such as
+  Program Files (most likely), or security software's folder protection. The rollback
+  worked as designed.
+- **The user's calls:** they moved the home PC's copy to `%LOCALAPPDATA%\Programs\AudioFool`
+  and will try Refresh again when the next release is out. **Turned down (for now):** a
+  pre-check of the app folder before downloading, with an error that names the folder.
+  Also offered, not picked: asking for administrator rights (UAC) for the swap only, to
+  allow an install under Program Files.
+
 ## Reference notes retired from the handoff
 
 
