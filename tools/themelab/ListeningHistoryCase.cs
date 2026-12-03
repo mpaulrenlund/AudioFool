@@ -16,11 +16,14 @@ namespace ThemeLab;
 /// in it plus two it doesn't hold, on a fixed clock. Nothing is saved and nothing
 /// reaches GitHub. Checks the tiles, the rows and which can be clicked, the
 /// period switch, the phone's plays arriving with a sync, the sync line, and
-/// clicks on an artist, an album and a song, applied to the main window.
+/// clicks on an artist, an album and a song, the three columns, applied to the main window.
 /// Renders &lt;out&gt;.png, and for loaded also &lt;out&gt;-lastyear.png.
 /// </summary>
 internal static partial class Program
 {
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
     private static readonly DateTimeOffset HistoryNow = new(2026, 12, 2, 20, 0, 0, TimeSpan.Zero);
 
     private static int RunListeningHistory(MainWindow main, MainViewModel vm, string outPath, double w, double scale, string state)
@@ -121,18 +124,11 @@ internal static partial class Program
         PrintRows("top albums", history.TopAlbums);
         PrintRows("top tracks", history.TopTracks);
         PrintRows("recent", history.Recent);
-        PrintRows("decades", history.Decades);
-        Check(history.Decades.Count > 0 && history.Decades.All(r => r.IsClickable && r.HasBar && r.Filter is not null)
-              && history.Decades.Max(r => r.Fill.Value) == 1,
-            "TRACKS BY DECADE: every row clickable with a bar, the busiest full");
-        Check(history.Decades.Sum(r => int.Parse(r.Value.Split('·')[0].Trim(), System.Globalization.NumberStyles.AllowThousands, System.Globalization.CultureInfo.CurrentCulture)) == vm.StatisticsTracks.Count,
-            "the decades add up to the library's tracks");
-
         Check(history.IsLoaded, "loaded");
         Check(history.Periods.Single(p => p.IsSelected).Label == "Year to Date", "opens on Year to Date");
         Check(history.Periods.Select(p => p.Label).SequenceEqual(["Last Week", "Last Month", "Last 3 Months", "Year to Date", "Last Year", "All Time"]),
             "the six periods, in order");
-        Check(history.Tiles.Select(t => t.Label).SequenceEqual(["Plays", "Minutes", "Artists", "Albums", "Songs"]), "five tiles: Plays, Minutes, Artists, Albums, Songs");
+        Check(history.Tiles.Select(t => t.Label).SequenceEqual(["Minutes", "Plays", "Artists", "Albums", "Songs"]), "five tiles: Minutes, Plays, Artists, Albums, Songs");
 
         var expectSync = state switch
         {
@@ -147,9 +143,53 @@ internal static partial class Program
         var closeBox = close.TransformToAncestor(root).TransformBounds(new Rect(close.RenderSize));
         Console.WriteLine($"  sync line {syncBox}, Close {closeBox}");
         Check(syncBox.Right <= closeBox.Left && syncBox.Height > 0, "the sync line sits left of Close");
+        var recent = (FrameworkElement)dialog.FindName("RecentList");
+        var recentBox = recent.TransformToAncestor(root).TransformBounds(new Rect(recent.RenderSize));
+        Console.WriteLine($"  recent list {recentBox}, content bottom {root.ActualHeight:0}");
+        Check(closeBox.Top > recentBox.Bottom && syncBox.Left >= recentBox.Left - 20 && closeBox.Right <= root.ActualWidth,
+            "Close and the sync line sit under RECENTLY PLAYED, in its column");
+
+        // The window shown for real, cloaked by DWM before it is first shown, so
+        // it is never on screen and never active: it opens at the screen's
+        // height, then fits the cards once they load (2026-12-03).
+        void CheckShown()
+        {
+            using var shownVm = new ListeningHistoryViewModel(log, vm.StatisticsTracks, null, clock);
+            var shown = new ListeningHistoryWindow(shownVm, main) { ShowActivated = false, ShowInTaskbar = false };
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(shown).EnsureHandle();
+            var cloak = 1;
+            DwmSetWindowAttribute(hwnd, 13, ref cloak, sizeof(int));
+            var opened = 0.0;
+            shown.Loaded += (_, _) => opened = shown.ActualHeight;
+            shown.Show();
+            Settle(100);
+            var work = AudioFool.Services.DialogPlacement.WorkAreaOf(main);
+            for (var i = 0; i < 100 && !shownVm.IsLoaded; i++)
+                Settle(50);
+            Settle(500);
+            var content = (FrameworkElement)shown.Content;
+            var scroller = Descendants<ScrollViewer>(content).First();
+            var fitted = shown.ActualHeight;
+            var closeShown = (Button)shown.FindName("CloseButton");
+            var closeBottom = closeShown.TranslatePoint(new Point(0, closeShown.ActualHeight), shown).Y;
+            Console.WriteLine($"  shown: work area {work.Height:0}, opened {opened:0}, fitted {fitted:0}, extent {scroller.ExtentHeight:0} in {scroller.ViewportHeight:0}, "
+                + $"Close bottom {closeBottom:0}, top {shown.Top:0} (work {work.Top:0}..{work.Bottom:0}), SizeToContent {shown.SizeToContent}, MaxHeight {shown.MaxHeight}");
+            var fits = scroller.ExtentHeight <= work.Height - (fitted - scroller.ViewportHeight);
+            Check(Math.Abs(opened - work.Height) < 1, "opens at the screen's height while loading");
+            Check(fits ? fitted < work.Height - 1 && scroller.ExtentHeight - scroller.ViewportHeight < 1
+                         && (fitted - closeBottom < 40 || Math.Abs(fitted - shown.MinHeight) < 1)
+                       : Math.Abs(fitted - work.Height) < 1,
+                fits ? "fitted to the cards (or the minimum height): no scroll left, Close near the bottom" : "taller than the screen: stays at its height and scrolls");
+            Check(shown.SizeToContent == SizeToContent.Manual && double.IsPositiveInfinity(shown.MaxHeight)
+                  && shown.Top >= work.Top - 1 && shown.Top + fitted <= work.Bottom + 1,
+                "then resizable again, and on the screen");
+            shown.Close();
+            Settle(100);
+        }
 
         if (state == "empty")
         {
+            CheckShown();
             Check(history.Tiles.All(t => t.Value == "0") && history.TopArtists.Count == 0 && history.Recent.Count == 0,
                 "nothing played: zeros, no rows");
             Check(history.TopEmptyText == "Nothing played this year yet.", $"empty text '{history.TopEmptyText}'");
@@ -160,7 +200,7 @@ internal static partial class Program
         // 55 plays of two minutes (110), the skip's 20 s, and with the sync the
         // phone's 200 s: 56 plays, 113 minutes.
         var (plays, minutes) = state == "loaded" ? ("56", "113") : ("55", "110");
-        Check(history.Tiles[0].Value == plays && history.Tiles[1].Value == minutes && history.Tiles[2].Value == "10",
+        Check(history.Tiles[1].Value == plays && history.Tiles[0].Value == minutes && history.Tiles[2].Value == "10",
             $"tiles {plays} plays, {minutes} minutes, 10 artists");
         Check(history.TopArtists.Count == 10 && history.TopAlbums.Count == 10 && history.TopTracks.Count == 10 && history.Recent.Count == 20,
             "10 / 10 / 10 / 20 rows");
@@ -169,6 +209,17 @@ internal static partial class Program
             $"the {owned} the library holds can be clicked in each top list, the rest can't");
         Check(history.TopArtists.All(r => r.HasBar) && history.Recent.All(r => !r.HasBar) && history.TopArtists[0].Fill.Value == 1,
             "bars on the top lists only, the first full");
+        Check(history.TopArtists.All(r => r.Detail is null && !r.Label.Contains(" · "))
+              && history.TopAlbums.Concat(history.TopTracks).All(r => r.Detail is null && r.Label.Contains(" · ")),
+            "top rows: one line, albums and tracks as 'Name · Artist', nothing under the bar");
+        Check(history.TopAlbums[0].Label == $"{picks[0].Album} · {picks[0].Artist}" && history.TopTracks[0].Label == $"{picks[0].Song} · {picks[0].Artist}",
+            $"first album '{history.TopAlbums[0].Label}', first track '{history.TopTracks[0].Label}'");
+        var lists = new[] { "TopArtistList", "TopAlbumList", "TopTrackList", "RecentList" }
+            .Select(n => ((FrameworkElement)dialog.FindName(n)).TranslatePoint(new Point(0, 0), root)).ToList();
+        Console.WriteLine("  columns: " + string.Join("  ", lists.Select(p => $"({p.X:0},{p.Y:0})")));
+        Check(lists.Zip(lists.Skip(1)).All(p => p.Second.X > p.First.X && Math.Abs(p.Second.Y - p.First.Y) < 1),
+            "artists, albums, tracks, recent: four columns, tops aligned");
+        Check(dialog.FindName("DecadeList") is null, "no TRACKS BY DECADE");
         var firstFigure = state == "loaded" ? "11 plays · 23 min" : "10 plays · 20 min";
         Check(history.TopArtists[0].Value == firstFigure, $"first artist '{history.TopArtists[0].Value}'");
         Check(state == "loaded"
@@ -195,16 +246,16 @@ internal static partial class Program
         // Last Year, by the radio button as a click would.
         radios[4].IsChecked = true;
         Settle(200);
-        Check(history.Tiles[0].Value == "20" && history.Tiles[1].Value == "60" && history.Tiles[2].Value == "4"
+        Check(history.Tiles[1].Value == "20" && history.Tiles[0].Value == "60" && history.Tiles[2].Value == "4"
               && history.TopArtists.Count == 4 && history.TopArtists[0].Value == "5 plays · 15 min",
-            $"Last Year: {history.Tiles[0].Value} plays, {history.Tiles[1].Value} min, {history.TopArtists.Count} artists, first '{history.TopArtists.FirstOrDefault()?.Value}'");
+            $"Last Year: {history.Tiles[1].Value} plays, {history.Tiles[0].Value} min, {history.TopArtists.Count} artists, first '{history.TopArtists.FirstOrDefault()?.Value}'");
         Check(history.Recent.Count == 20 && history.Recent[0].Value == "5 min ago", "recent plays don't follow the period");
         Check(radios.Select(r => r.ActualWidth).SequenceEqual(widths), "the words keep their widths when the choice moves");
         Render(Path.ChangeExtension(outPath, null) + "-lastyear.png");
 
         radios[1].IsChecked = true;
         Settle(200);
-        Check(history.Tiles[0].Value == "56", "Last Month: this week's plays");
+        Check(history.Tiles[1].Value == "56", "Last Month: this week's plays");
         radios[3].IsChecked = true;
         Settle(200);
 
@@ -250,31 +301,10 @@ internal static partial class Program
         Click(history.TopTracks, "song");
         Click(history.Recent, "recent song");
 
-        // A decade row: the choice carries its filter, applied as the main window applies it.
-        {
-            var decade = history.Decades[0];
-            var button = Descendants<Button>(root).First(b => ReferenceEquals(b.DataContext, decade));
-            history.Chosen = null;
-            try
-            {
-                button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
-            }
-            catch (InvalidOperationException)
-            {
-            }
-            Check(history.Chosen is { Filter: { } f } && ReferenceEquals(f, decade.Filter), $"decade '{decade.Label}' chosen with its filter");
-            if (history.Chosen?.Filter is { } filter)
-            {
-                vm.LibraryFilter = filter;
-                Settle(300);
-                Check(vm.LibraryFilter?.Description == filter.Description, $"library narrowed: '{vm.LibraryFilter?.Description}'");
-                vm.LibraryFilter = null;
-                Settle(200);
-            }
-        }
-
         var unmatched = Descendants<Button>(root).First(b => b.DataContext is ListeningRow { IsClickable: false });
         Check(!unmatched.IsEnabled, $"a row the library doesn't hold ('{((ListeningRow)unmatched.DataContext).Label}') is disabled");
+
+        CheckShown();
 
         Console.WriteLine(allOk ? "ALL OK" : "SOMETHING WRONG");
         return allOk ? 0 : 1;

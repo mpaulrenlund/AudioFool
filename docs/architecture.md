@@ -251,6 +251,13 @@ part worth understanding:
   title bar's full height. A press on it calls the item's Expand, as UI Automation
   does (a re-raised mouse press didn't open the menu in ThemeLab), so the menu opens
   where it always did and holds the mouse the same way.
+  **The release of that press closed it again** (fixed 2026-12-03, the user's report):
+  the menu captures the mouse for its own subtree, the area is outside it, so the
+  release reached the menu both as a click outside (`PreviewMouseUpOutsideCapturedElement`)
+  and as a click on its bar (`MouseUp` with the menu as source), and each closes it.
+  On the logo the release lands inside the menu, which keeps it. `HookLogoAreaRelease`
+  marks the window's tunnelling copies of both handled for that one release; the next
+  press clears the mark, so a click outside the menu still closes it.
 - **WPF-UI's title bar calls everything outside its header's bounds the caption**,
   answering WM_NCHITTEST before WPF sees the press, so most of that area dragged the
   window. `MainWindow.LogoHitTest` answers client for it first. An `HwndSource`'s hooks

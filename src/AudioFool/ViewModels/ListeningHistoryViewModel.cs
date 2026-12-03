@@ -1,9 +1,7 @@
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using AudioFool.Core.History;
-using AudioFool.Core.Library;
 using AudioFool.Core.Models;
-using AudioFool.Formatting;
 
 namespace AudioFool.ViewModels;
 
@@ -56,26 +54,7 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
         _clock = clock ?? TimeProvider.System;
 
         Periods = [.. HistoryPeriods.All.Select(p => new PeriodChoice(this, p, p == FirstPeriod))];
-
-        // The library's tracks by decade, moved here from Statistics (the user's
-        // call, 2026-12-03): what is in the library, not what was played, so it
-        // doesn't follow the period. A click narrows the library, as it did there.
-        var decades = LibraryStatistics.DecadesOf(library);
-        var busiest = decades.Count > 0 ? decades.Max(d => d.Count) : 1;
-        Decades = [.. decades.Select(s => new ListeningRow(
-            s.Label,
-            $"{s.Count:N0} · {Display.Percent(s.Share)}",
-            null,
-            (double)s.Count / busiest,
-            ListeningKind.Decade,
-            null)
-        {
-            Filter = s.Filter,
-        })];
     }
-
-    /// <summary>TRACKS BY DECADE: the library's tracks, oldest decade first.</summary>
-    public IReadOnlyList<ListeningRow> Decades { get; }
 
     public string Title => "Listening History";
 
@@ -159,8 +138,8 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
         var t = summary.Totals;
         Tiles =
         [
-            new($"{t.Plays:N0}", "Plays"),
             new($"{t.Minutes:N0}", "Minutes"),
+            new($"{t.Plays:N0}", "Plays"),
             new($"{t.Artists:N0}", "Artists"),
             new($"{t.Albums:N0}", "Albums"),
             new($"{t.Songs:N0}", "Songs"),
@@ -209,9 +188,16 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
         return [.. entries.Select(e =>
         {
             var (kind, track) = find(e);
-            return new ListeningRow(e.Name, Figure(e), e.Artist, (double)e.Plays / most, kind, track);
+            return new ListeningRow(Name(e), Figure(e), null, (double)e.Plays / most, kind, track);
         })];
     }
+
+    /// <summary>
+    /// The row's one line: an artist's name, or "Album · Artist" and "Song · Artist"
+    /// (the user's call, 2026-12-03: nothing under the bar, the dot as elsewhere).
+    /// </summary>
+    public static string Name(HistoryEntry e) =>
+        string.IsNullOrWhiteSpace(e.Artist) ? e.Name : $"{e.Name} · {e.Artist}";
 
     /// <summary>"312 plays · 1,040 min".</summary>
     public static string Figure(HistoryEntry e) =>
@@ -246,7 +232,7 @@ public sealed partial class PeriodChoice(ListeningHistoryViewModel owner, Histor
     }
 }
 
-public enum ListeningKind { Artist, Album, Song, Decade }
+public enum ListeningKind { Artist, Album, Song }
 
 /// <summary>
 /// One Listening History row: a top-list line with a bar, or a recent play
@@ -281,8 +267,5 @@ public sealed class ListeningRow
     /// <summary>The library's song this row leads to: one by the artist, one on the album, or the song itself.</summary>
     public Track? Target { get; }
 
-    /// <summary>A decade row's tracks: a click narrows the library to them.</summary>
-    public TrackFilter? Filter { get; init; }
-
-    public bool IsClickable => Target is not null || Filter is not null;
+    public bool IsClickable => Target is not null;
 }

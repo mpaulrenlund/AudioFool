@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Windows;
@@ -32,6 +32,12 @@ internal static partial class Program
 
     [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SendMessageW")]
     private static extern IntPtr NcSend(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetKeyboardState(byte[] keys);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetKeyboardState(byte[] keys);
 
     [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "PostMessageW")]
     private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
@@ -1324,6 +1330,114 @@ internal static partial class Program
                         area.RaiseEvent(press);
                         Settle(200);
                         Console.WriteLine($"menu: a press in the click area opens the menu: {item.IsSubmenuOpen}; mouse held by {System.Windows.Input.Mouse.Captured?.GetType().Name ?? "<nobody>"}, focus within {item.IsKeyboardFocusWithin}");
+                        item.IsSubmenuOpen = false;
+                        Settle(100);
+                    }
+                    {
+                        // A whole click (press AND release, posted as Windows sends them)
+                        // on the logo, then beside it in the click area, left and right:
+                        // the menu must still be open after the release (2026-12-03: it
+                        // closed on release beside the logo). Then a click away from
+                        // the menu, which must close it.
+                        var toDevice = PresentationSource.FromVisual(main)!.CompositionTarget!.TransformToDevice;
+                        bool ClientAt(Point p)
+                        {
+                            var s = main.PointToScreen(p);
+                            return (int)NcSend(hwnd, 0x0084, IntPtr.Zero, (IntPtr)((((int)s.Y & 0xFFFF) << 16) | ((int)s.X & 0xFFFF))) == 1;
+                        }
+                        bool OnArea(Point p) => main.InputHitTest(p) is FrameworkElement { Name: "LogoHitArea" } && ClientAt(p);
+                        var lastPress = "<none>";
+                        main.AddHandler(UIElement.PreviewMouseDownEvent, new System.Windows.Input.MouseButtonEventHandler((_, e) =>
+                            lastPress = $"{e.OriginalSource?.GetType().Name} {(e.OriginalSource as FrameworkElement)?.Name}"), true);
+                        // A posted WM_LBUTTONDOWN doesn't work off-screen: WPF's mouse
+                        // provider sees the real cursor isn't over this window and turns
+                        // itself off. So the press and release go into WPF's input
+                        // pipeline as the raw reports that provider builds from Windows'
+                        // messages (Windows' own hit test is checked by the scan above).
+                        // WPF reads the button from this thread's key state (GetKeyState):
+                        // set for this thread only. The real mouse is untouched.
+                        var source = PresentationSource.FromVisual(main)!;
+                        var core = typeof(System.Windows.Input.MouseDevice).Assembly;
+                        var actionsType = core.GetType("System.Windows.Input.RawMouseActions")!;
+                        var reportType = core.GetType("System.Windows.Input.RawMouseInputReport")!;
+                        var previewInputReport = (RoutedEvent)typeof(System.Windows.Input.InputManager)
+                            .GetField("PreviewInputReportEvent", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+                        void LeftButton(bool down)
+                        {
+                            var keys = new byte[256];
+                            GetKeyboardState(keys);
+                            keys[0x01] = (byte)(down ? 0x80 : 0);
+                            SetKeyboardState(keys);
+                        }
+                        void Report(Point p, string actions)
+                        {
+                            var d = toDevice.Transform(p);
+                            var report = Activator.CreateInstance(reportType,
+                                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null,
+                                [System.Windows.Input.InputMode.Foreground, Environment.TickCount, source,
+                                 Enum.Parse(actionsType, actions), (int)d.X, (int)d.Y, 0, IntPtr.Zero], null)!;
+                            var input = (System.Windows.Input.InputEventArgs)Activator.CreateInstance(core.GetType("System.Windows.Input.InputReportEventArgs")!,
+                                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null,
+                                [System.Windows.Input.Mouse.PrimaryDevice, report], null)!;
+                            input.RoutedEvent = previewInputReport;
+                            System.Windows.Input.InputManager.Current.ProcessInput(input);
+                        }
+                        void Click(Point p)
+                        {
+                            lastPress = "<none>";
+                            Report(p, "AttributesChanged, Activate, AbsoluteMove");
+                            Settle(60);
+                            LeftButton(true);
+                            Report(p, "AbsoluteMove, Button1Press");
+                            Settle(150);
+                            if (Arg(args, "--menuclicklog") is not null)
+                                Console.WriteLine($"menu:   pressed: open {item.IsSubmenuOpen}, last press on {lastPress}, captured {System.Windows.Input.Mouse.Captured?.GetType().Name ?? "<nobody>"}");
+                            LeftButton(false);
+                            Report(p, "AbsoluteMove, Button1Release");
+                            Settle(250);
+                        }
+                        var midY = itemBox.Top + itemBox.Height / 2;
+                        Point? left = null, right = null;
+                        for (var x = 0.5; x < itemBox.Left; x++)
+                            if (OnArea(new Point(x, midY))) { left = new Point(x + 2, midY); break; }
+                        for (var x = searchLeft - 0.5; x > itemBox.Right; x--)
+                            if (OnArea(new Point(x, midY))) { right = new Point(x - 2, midY); break; }
+                        var spots = new List<(string Name, Point? At)>
+                        {
+                            ("on the logo", new Point(itemBox.Left + itemBox.Width / 2, midY)),
+                            ("left of the logo", left),
+                            ("right of the logo", right),
+                        };
+                        var clicksOk = true;
+                        var away = new Point(main.ActualWidth / 2, main.ActualHeight / 2);
+                        foreach (var (name, at) in spots)
+                        {
+                            item.IsSubmenuOpen = false;
+                            Click(away);   // out of menu mode, as a fresh start
+                            Settle(150);
+                            if (at is not { } p)
+                            {
+                                Console.WriteLine($"menu: click {name}: no point found WRONG");
+                                clicksOk = false;
+                                continue;
+                            }
+                            Click(p);
+                            var open = item.IsSubmenuOpen;
+                            clicksOk &= open;
+                            Console.WriteLine($"menu: click {name} at {p.X:0.#},{p.Y:0.#}: open after release {open} {(open ? "OK" : "WRONG")}");
+                        }
+                        // With the menu opened from beside the logo, a click on the song list (away
+                        // from the menu) still closes it.
+                        item.IsSubmenuOpen = false;
+                        Click(away);
+                        Settle(150);
+                        Click(spots[2].At ?? spots[0].At!.Value);   // opened from beside the logo
+                        var openBefore = item.IsSubmenuOpen;
+                        Click(away);
+                        var closedAway = openBefore && !item.IsSubmenuOpen;
+                        clicksOk &= closedAway;
+                        Console.WriteLine($"menu: then a click away at {away.X:0},{away.Y:0} closes it {closedAway} {(closedAway ? "OK" : "WRONG")}");
+                        Console.WriteLine(clicksOk ? "menu: clicks ALL OK" : "menu: clicks SOME WRONG");
                         item.IsSubmenuOpen = false;
                         Settle(100);
                     }

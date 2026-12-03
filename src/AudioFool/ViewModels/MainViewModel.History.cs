@@ -120,13 +120,8 @@ public sealed partial class MainViewModel : IHistorySync
             return;
 
         using var history = new ListeningHistoryViewModel(_listens, _folderFilteredLibrary.AllTracks, this);
-        if (new ListeningHistoryWindow(history, owner).ShowDialog() == true)
-        {
-            if (history.Chosen is { Filter: { } filter })
-                LibraryFilter = filter;
-            else if (history.Chosen is { Target: { } target } row)
-                NavigateTo(target, row.Kind);
-        }
+        if (new ListeningHistoryWindow(history, owner).ShowDialog() == true && history.Chosen is { Target: { } target } row)
+            NavigateTo(target, row.Kind);
     }
 
     /// <summary>Settings › History Sync…: the GitHub repository and token.</summary>

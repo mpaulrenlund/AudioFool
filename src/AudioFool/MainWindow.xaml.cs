@@ -55,6 +55,7 @@ public partial class MainWindow : FluentWindow
         // its own as it loads. So the logo's hit test goes in once loading and the
         // first render are over (Background priority), to be asked before it.
         AppTitleBar.Loaded += (_, _) => Dispatcher.BeginInvoke(HookLogoHitTest, DispatcherPriority.Background);
+        HookLogoAreaRelease();
         Closing += OnClosing;
         Closed += OnClosed;
 
@@ -426,7 +427,33 @@ public partial class MainWindow : FluentWindow
         {
             menu.Expand();
             e.Handled = true;
+            // The menu now holds the mouse for itself and its drop-down, and the area
+            // is outside both, so the release of this same press would reach the menu
+            // as a click outside it and close it again (2026-12-03, the user's report).
+            // A press on the logo itself is released inside the menu, which keeps it.
+            _logoAreaPressOpen = LogoMenuItem.IsSubmenuOpen;
         }
+    }
+
+    private bool _logoAreaPressOpen;
+
+    /// <summary>
+    /// The window's half of the press in the logo's click area: the release that
+    /// ends that press is kept from the menu, which would take it both as a click
+    /// outside it and as a click on its bar, and close. Both events tunnel, so the
+    /// window hears them first. The next press clears it, so a click outside the
+    /// menu still closes it.
+    /// </summary>
+    private void HookLogoAreaRelease()
+    {
+        AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler((_, _) => _logoAreaPressOpen = false), true);
+        void KeepOpen(object _, MouseButtonEventArgs e)
+        {
+            if (_logoAreaPressOpen && e.ChangedButton == MouseButton.Left)
+                e.Handled = true;
+        }
+        Mouse.AddPreviewMouseUpOutsideCapturedElementHandler(this, KeepOpen);
+        AddHandler(PreviewMouseUpEvent, new MouseButtonEventHandler(KeepOpen));
     }
 
     /// <summary>

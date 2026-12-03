@@ -217,7 +217,7 @@
   "intro": { "logoAtMs": 7300, "fadeMs": 400, "endFadeMs": 900, "lengthMs": 14900, "versionMarginBottom": 24 },
   "prompt": { "width": 400 },
   "shortcuts": { "width": 640, "minWidth": 480 },
-  "listeningHistory": { "width": 900, "minWidth": 720, "periodGap": 20 },
+  "listeningHistory": { "width": 1500, "minWidth": 960, "periodGap": 20 },
   "genius": { "width": 760, "creditLabelWidth": 150, "entryGap": 14 },
   "lyrics": { "width": 640, "linePaddingX": 8, "linePaddingY": 5, "currentScale": 1.06, "breakHeight": 18, "anchor": 0.3, "followAgainMs": 3000, "changeMs": 250, "tickMs": 50, "sourceTop": 16 },
   "findReplace": {

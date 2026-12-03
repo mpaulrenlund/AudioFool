@@ -75,7 +75,7 @@
             </Setter>
         </Style>
 
-        <!-- Label and figure, the bar (top lists only), then the artist or album in grey. -->
+        <!-- Label and figure, then the bar (top lists, whose label carries the artist) or the artist and album in grey (recent plays). -->
         <DataTemplate x:Key="ListeningRowTemplate">
             <Button Style="{StaticResource StatRowButton}"
                     Click="Row_Click"
@@ -175,7 +175,6 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- No Minimize: this window blocks the main one, which would be left
@@ -189,7 +188,7 @@
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden"
                       HorizontalScrollBarVisibility="Disabled"
                       Focusable="False">
-            <StackPanel Margin="{theme:Thickness X=dialog.paddingX, Top=dialog.paddingTop}">
+            <StackPanel Margin="{theme:Thickness X=dialog.paddingX, Top=dialog.paddingTop, Bottom=dialog.paddingBottom}">
 
                 <StackPanel Visibility="{Binding IsLoaded, Converter={StaticResource BoolToVisibility}}">
                     <!-- headline figures -->
@@ -233,8 +232,14 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
+                    <!-- Four columns (the user's call, 2026-12-03): artists, albums,
+                         tracks, recent plays. -->
                     <Grid>
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="{theme:Token statistics.columnGap}" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="{theme:Token statistics.columnGap}" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="{theme:Token statistics.columnGap}" />
                             <ColumnDefinition Width="*" />
@@ -252,7 +257,9 @@
                                                   Style="{StaticResource SectionList}" />
                                 </StackPanel>
                             </HeaderedContentControl>
+                        </StackPanel>
 
+                        <StackPanel Grid.Column="2">
                             <HeaderedContentControl Style="{StaticResource Section}">
                                 <HeaderedContentControl.Header>
                                     <TextBlock Text="TOP ALBUMS" Style="{StaticResource SectionHeader}" />
@@ -264,20 +271,9 @@
                                                   Style="{StaticResource SectionList}" />
                                 </StackPanel>
                             </HeaderedContentControl>
-
-                            <!-- Moved here from Statistics (the user's call, 2026-12-03): the
-                                 library's tracks, not plays, so it ignores the period. -->
-                            <HeaderedContentControl Style="{StaticResource Section}">
-                                <HeaderedContentControl.Header>
-                                    <TextBlock Text="TRACKS BY DECADE" Style="{StaticResource SectionHeader}" />
-                                </HeaderedContentControl.Header>
-                                <ItemsControl x:Name="DecadeList" ItemsSource="{Binding Decades}"
-                                              Style="{StaticResource SectionList}"
-                                              Margin="{theme:Thickness X=layout.panelHeaderPaddingX, Y=statistics.sectionPaddingY}" />
-                            </HeaderedContentControl>
                         </StackPanel>
 
-                        <StackPanel Grid.Column="2">
+                        <StackPanel Grid.Column="4">
                             <HeaderedContentControl Style="{StaticResource Section}">
                                 <HeaderedContentControl.Header>
                                     <TextBlock Text="TOP TRACKS" Style="{StaticResource SectionHeader}" />
@@ -289,7 +285,9 @@
                                                   Style="{StaticResource SectionList}" />
                                 </StackPanel>
                             </HeaderedContentControl>
+                        </StackPanel>
 
+                        <StackPanel Grid.Column="6">
                             <HeaderedContentControl Style="{StaticResource Section}">
                                 <HeaderedContentControl.Header>
                                     <TextBlock Text="RECENTLY PLAYED" Style="{StaticResource SectionHeader}" />
@@ -301,30 +299,34 @@
                                                   Style="{StaticResource SectionList}" />
                                 </StackPanel>
                             </HeaderedContentControl>
+
+                            <!-- Under RECENTLY PLAYED, no strip of its own (the user's call,
+                                 2026-12-03): it scrolls with the cards; Escape closes from anywhere. -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- The sync with the phone (2026-12-02): set up or not, when, or why
+                                     not. Grey fine print, no colour, like the dialogs' notes. -->
+                                <TextBlock x:Name="SyncText" Grid.Column="0" Text="{Binding SyncText}"
+                                           Style="{DynamicResource type.albumMeta}"
+                                           TextWrapping="Wrap" TextTrimming="None"
+                                           VerticalAlignment="Center"
+                                           Margin="{theme:Thickness Right=statistics.columnGap}" />
+
+                                <!-- Not IsDefault: Enter belongs to whichever row has focus. -->
+                                <Button x:Name="CloseButton" Grid.Column="1" Content="Close" IsCancel="True"
+                                        VerticalAlignment="Top"
+                                        Style="{StaticResource theme.dialogButton}"
+                                        Click="Close_Click" />
+                            </Grid>
                         </StackPanel>
                     </Grid>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
 
-        <Grid Grid.Row="2" Margin="{theme:Thickness X=dialog.paddingX, Bottom=dialog.paddingBottom}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <!-- The sync with the phone (2026-12-02): set up or not, when, or why
-                 not. Grey fine print, no colour, like the dialogs' notes. -->
-            <TextBlock x:Name="SyncText" Grid.Column="0" Text="{Binding SyncText}"
-                       Style="{DynamicResource type.albumMeta}"
-                       TextWrapping="Wrap" TextTrimming="None"
-                       VerticalAlignment="Center"
-                       Margin="{theme:Thickness Right=statistics.columnGap}" />
-
-            <!-- Not IsDefault: Enter belongs to whichever row has focus. -->
-            <Button x:Name="CloseButton" Grid.Column="1" Content="Close" IsCancel="True"
-                    Style="{StaticResource theme.dialogButton}"
-                    Click="Close_Click" />
-        </Grid>
     </Grid>
 </ui:FluentWindow>
