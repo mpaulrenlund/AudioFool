@@ -66,35 +66,12 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
 - The full notes of sessions 66–77 are in `HISTORY.md`; the handoff's old session list
   is there too, under *Retired from HANDOFF.md, 2026-11-11*.
 
-**Built and installed, not yet seen by the user** (what to try: next step 2):
-
-- **Session 85** (released in v0.13.0, installed, `1ad26d4`; **confirmed by the user**:
-  "This is working well"): Listening History on AudioFool's own record,
-  synced with the phones through `mpaulrenlund/audiofool-listens`; Last.fm removed and its
-  history imported. HISTORY.md, *session 85*; `docs/listening-history.md`.
-- **Session 84 (built, not yet installed; uncommitted)**: the Lyrics window (right-click a
-  song → Lyrics…, Ctrl+K; the song menu now Analyze, Edit Tags, Genius, Lyrics). Spec
-  §6.10; design/progress.md, *The Lyrics window*; docs/architecture.md.
-- **Session 82 (uncommitted at the time of writing)**: a UI/UX review of the whole app,
-  `design/ux-review.md` (its *Status* says what's done and what's open), and its fix round:
-  the library dot in the "off" colour beside a problem, the tag window saying when the drive
-  is away, first-run lines naming Settings › Libraries, plain network errors, Enter and
-  Ctrl+S saving, shortcut text in the menus, no Minimize on blocking windows, and four
-  smaller wording fixes. design/progress.md, *The UI/UX review's fix round*.
-- **Session 80**: EQ panel, chip double-click (`697f77d`); header shuffle buttons
-  (`3da522d`). Spec §6.3–6.5, §6.8; design/progress.md.
-- **Session 79** (committed `87f7574`): the built-in equalizer, its EQ chip and menu.
-  Design and measurements: `docs/equalizer-plan.md`; README *Equalizer*. Real DSD over
-  PCM with the EQ on was never played (it needs exclusive mode).
-- **Session 78** (committed `b5238c3`): the bar's and the header's artist names in the
-  seekbar's colour; a black-and-white cover gives a grey.
-- **Session 77** (committed `0b9c505`): the album header's artist name in its own cover's
-  colour; Dark's Play/Pause glow only while playing. The playback bar's cover colour
-  itself the user has seen.
-- **Session 76**: Statistics → ARTIST VS ALBUM ARTIST (committed `80f8a6b`) and LEADING
-  ZEROS (committed `5f34ead`, with the one-time re-read).
-- **Session 75**: the Genius window (committed `89926f0` + `dc0b6a2`).
-- Older items checked off-screen only, from sessions 71, 68, 67, 61, 60, 59 and 39.
+**Released in v0.13.0 and installed:** session 85, Listening History (`1ad26d4`,
+**confirmed by the user**); session 84, Lyrics, and 83, the cover viewer's zoom; session 82,
+the UI/UX review's fixes (`d751f15`; `design/ux-review.md` *Status* has what's open). Sessions
+82–84 **not yet seen by the user**, nor sessions 75–80 (Genius, Statistics' rows, the cover
+colour, the equalizer and EQ panel): what to try is in next steps 1 and 2. The per-session
+lines that stood here are in `HISTORY.md`, *Retired from HANDOFF.md, 2026-12-03*.
 
 **Waiting on the user:** which of the UI/UX review's open items to take next (its
 *Status*, `design/ux-review.md`); how the equalizer went (step 2); how the Genius window went
@@ -163,28 +140,11 @@ about step 1 (ask; don't re-explain), then step 2, then step 3, then which of 4 
      fixed track leaving the filter. LEADING ZEROS: the one-time re-read on the first
      start ("Updating the library for this version…", about a minute), then the row,
      and an album leaving it after Edit Album Tags → Remove Leading Zeros.
-   - **Session 71:** the × after the status text (clears a Statistics filter,
-     dismisses a one-off message); a dialog with the main window maximised on the
-     second monitor; Ctrl+J under a search.
-   - **Session 68, drives:** with AudioFool open, pull the SSD: the status bar says
-     D:\Music is not available within a couple of seconds. Plug it back in: the
-     warning clears; under another letter the status bar says "Music folder moved
-     to …" and songs play (Next carries on in the queue). F5 does the same if the
-     drive came back while AudioFool wasn't looking.
-   - **Session 67, playback:** a song that won't open skipped by Next or the queue
-     (the status bar names it).
-   - **Session 61:** a Bit-Perfect rate change keeping the old track's last ~0.2 s,
-     heard on music.
-   - **Session 60:** closing AudioFool during an album save with a new cover keeps the
-     window open with "Finishing saving" until it's done; the album window on a
-     compilation (boxes start empty with "Varies by track - kept unless changed", and
-     saving another field leaves each track's own).
-   - **Session 59:** double-click a song in Explorer, one from `Downloads` (plays on
-     its own, the view stays) and one from `D:\Music` (goes to its album and plays with
-     the album after it), with AudioFool open and closed, and several at once; **Clear
-     All** in Statistics' Quality Check (the prompt, then every row None).
-   - **Session 39:** edge scrolling while dragging in a playlist (real drags are
-     confirmed; asked 2026-10-20: not tried yet).
+   - **Session 83:** the cover viewer: the wheel or a pinch zooms at the pointer, + / − /
+     0, a drag moves a zoomed cover, the open and closed hand pointers.
+   - **Sessions 39–71** (the × after the status text, drives coming and going, Explorer
+     double-clicks, Clear All, album saves, a Bit-Perfect rate change, playlist edge
+     scrolling): the list is in `HISTORY.md`, *Retired from HANDOFF.md, 2026-12-03*.
 3. **The close X that sometimes ignores clicks** (sessions 51, 59 and 66). In tag
    windows and Statistics the X sometimes ignored **several clicks in a row**. Since
    session 66 `Services/CloseButtonSafetyNet` clicks the X when WPF-UI loses a click, and
