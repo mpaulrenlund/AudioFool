@@ -68,7 +68,8 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
 
 **Built and installed, not yet seen by the user** (what to try: next step 2):
 
-- **Session 85** (released in v0.13.0): Listening History on AudioFool's own record,
+- **Session 85** (released in v0.13.0, installed, `1ad26d4`; **confirmed by the user**:
+  "This is working well"): Listening History on AudioFool's own record,
   synced with the phones through `mpaulrenlund/audiofool-listens`; Last.fm removed and its
   history imported. HISTORY.md, *session 85*; `docs/listening-history.md`.
 - **Session 84 (built, not yet installed; uncommitted)**: the Lyrics window (right-click a

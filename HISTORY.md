@@ -5153,6 +5153,10 @@ measurements and what each piece verified. Committed `87f7574`.
   Listening History on its own record with History Sync, Lyrics, the cover viewer's zoom,
   the UI/UX review's fixes, Last.fm removed. Version commit `7e54514` (the tag's),
   60.9 MB zip, 19 files, the same list as v0.12.0. 1,303 tests passed.
+  Installed over the installed copy (hashes identical). The user's calls this session:
+  everything offered was taken (GitHub sync, the Last.fm import with estimated minutes,
+  the six periods, a short song as a play when heard to its end, 0.13.0 and its notes);
+  nothing was turned down. Lyrics (session 84) is still to be tried by the user.
 
 ## Reference notes retired from the handoff
 
