@@ -131,6 +131,7 @@ ThemeLab.exe --menu 1 [--theme dark] [--menuclicklog 1]   # does the logo open t
 ThemeLab.exe --menu --menutree   # sizes and clips under the menu item
 ThemeLab.exe --window stats --w 900 # statistics, from the real library.json (add --qualitycache <scratch> --fakeflags 1 --clearances <scratch> --clearall 1 for Clear All, session 59)
 ThemeLab.exe --window stats --w 900 --cutoffdemo 1 [--cutofffilter "Cut off"]   # five scratch albums with cut-off covers, the cover check, the art shown: ALL OK (session 70; no music drive needed)
+ThemeLab.exe --window stats --w 1200 --shown 1 [--theme dark] [--keepcap 1]   # really shows Statistics, cloaked and not activated, so SizeToContent and Loaded run; prints the window height and the gap above Close (should equal statistics.sectionGap). Lifts the screen cap unless --keepcap 1 (2026-12-03)
 ThemeLab.exe --window click --click Year        # click a Statistics row, render the result
 ThemeLab.exe --window click --click Rush --search Buckethead
 ThemeLab.exe --window click --click Year --fix 1964   # simulate fixing the selected album

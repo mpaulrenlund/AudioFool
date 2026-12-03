@@ -30,6 +30,9 @@ internal static partial class Program
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool IsWindowVisible(IntPtr hWnd);
 
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
+
     [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SendMessageW")]
     private static extern IntPtr NcSend(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
@@ -1764,6 +1767,13 @@ internal static partial class Program
                 var statsVm = new StatisticsViewModel(AudioFool.Core.Library.LibraryStatistics.Compute(library), false);
                 var dialog = new StatisticsWindow(statsVm, main) { ShowActivated = false, ShowInTaskbar = false };
                 dialog.Loaded += (_, _) => { dialog.Left = -20000; dialog.Top = -20000; };
+                // Cloaked too: the window re-fits and re-centres itself after Loaded
+                // (2026-12-03), which brings it back over the screen.
+                dialog.SourceInitialized += (_, _) =>
+                {
+                    var on = 1;
+                    DwmSetWindowAttribute(new System.Windows.Interop.WindowInteropHelper(dialog).Handle, 13, ref on, 4);
+                };
                 var closed = false;
                 var reported = false;
                 var titleBarClicks = 0;
@@ -2933,6 +2943,25 @@ internal static partial class Program
             Console.WriteLine($"    note: {statsVm.LeadingZeroNote ?? "<none>"}  clickable={statsVm.LeadingZeros[0].IsClickable}");
             Console.WriteLine("  tiles: " + string.Join(" · ", statsVm.Tiles.Select(t => $"{t.Label} {t.Value}")));
 
+            // --shown 1: the window really shown, as the app opens it, so its
+            // SizeToContent and the Loaded handler run - but cloaked before it is
+            // first shown (DWM composes it, nothing reaches the screen) and never
+            // activated. Prints the fit: the gap under the tallest card column and
+            // what the content needed against what the window took.
+            if (Arg(args, "--shown") is not null)
+            {
+                MeasureShownStatistics(statsVm, main, w, Arg(args, "--wait") is { } waitArg ? int.Parse(waitArg, CultureInfo.InvariantCulture) : 1500,
+                    keepCap: Arg(args, "--keepcap") is not null);
+                // Closing saves the window's position: put the settings file back.
+                var settingsKept = File.Exists(AppSettings.SettingsPath) ? File.ReadAllBytes(AppSettings.SettingsPath) : null;
+                main.Close();
+                if (settingsKept is not null)
+                    File.WriteAllBytes(AppSettings.SettingsPath, settingsKept);
+                if (cutOffDemo && _scratchDir is not null)
+                    Directory.Delete(_scratchDir, recursive: true);
+                return 0;
+            }
+
             // Never shown, for the same reason as the tag dialog above.
             var dialog = new StatisticsWindow(statsVm, main);
             dialog.ApplyTemplate();
@@ -3582,6 +3611,73 @@ internal static partial class Program
         Application.Current.MainWindow?.UpdateLayout();
         Pump();
         Console.WriteLine($"switch: to {ThemeService.Current}, resources {swapped:0} ms, laid out and drawn {clock.Elapsed.TotalMilliseconds:0} ms");
+    }
+
+    /// <summary>
+    /// --window stats --shown 1: Statistics shown as the app shows it (Show, its own
+    /// SizeToContent and Loaded handler), cloaked from SourceInitialized so it is
+    /// never on screen, and not activated. Prints its fit when Loaded runs and after
+    /// <paramref name="waitMs"/>: window and content heights, the gap from the
+    /// tallest card column's last card to the Close button (the layout asks for
+    /// statistics.sectionGap), and the scroll viewer's spare height. "fit OK" when
+    /// the final gap is the section gap and nothing is spare.
+    /// </summary>
+    private static void MeasureShownStatistics(StatisticsViewModel statsVm, Window main, double width, int waitMs, bool keepCap)
+    {
+        // As on a screen taller than the cards (the cards at 1200 wide are taller
+        // than this machine's screens): the screen cap the window sets itself, and
+        // Windows' own, are lifted, so SizeToContent alone decides the height.
+        // --keepcap 1 keeps both: the cards then scroll in a window as tall as the screen.
+        var dialog = new StatisticsWindow(statsVm, main) { ShowActivated = false, ShowInTaskbar = false };
+        dialog.Width = width;
+        if (!keepCap)
+            dialog.MaxHeight = 4000;
+        var cloaked = -1;
+        dialog.SourceInitialized += (_, _) =>
+        {
+            if (!keepCap)
+                LiftSizeCap(dialog);
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(dialog).Handle;
+            var on = 1;
+            DwmSetWindowAttribute(hwnd, 13, ref on, 4);          // DWMWA_CLOAK
+            DwmGetWindowAttribute(hwnd, 14, out cloaked, 4);     // DWMWA_CLOAKED
+        };
+
+        var sectionGap = Convert.ToDouble(Application.Current.MainWindow!.FindResource("statistics.sectionGap"), CultureInfo.InvariantCulture);
+        double lastGap = double.NaN, lastSpare = double.NaN;
+        void Report(string when)
+        {
+            var root = (FrameworkElement)dialog.Content;
+            var scroller = Descendants<System.Windows.Controls.ScrollViewer>(root).First();
+            var close = (FrameworkElement)dialog.FindName("CloseButton");
+            var closeTop = close.TranslatePoint(new Point(0, 0), root).Y;
+            var cards = Descendants<System.Windows.Controls.Grid>(scroller)
+                .First(g => g.ColumnDefinitions.Count == 5);
+            var bottoms = cards.Children.OfType<System.Windows.Controls.StackPanel>()
+                .Select(col => col.Children.OfType<FrameworkElement>().Where(c => c.Visibility == Visibility.Visible).LastOrDefault())
+                .Where(c => c is not null)
+                .Select(c => c!.TranslatePoint(new Point(0, c.ActualHeight), root).Y)
+                .ToList();
+            var tallest = bottoms.Max();
+            lastGap = closeTop - tallest;
+            lastSpare = scroller.ViewportHeight - scroller.ExtentHeight;
+            Console.WriteLine($"  [{when}] window {dialog.ActualWidth:0.##}x{dialog.ActualHeight:0.##} (SizeToContent {dialog.SizeToContent}, MaxHeight {dialog.MaxHeight:0.##}), "
+                + $"content {root.ActualHeight:0.##}; scroller viewport {scroller.ViewportHeight:0.##} extent {scroller.ExtentHeight:0.##} spare {lastSpare:0.##}; "
+                + $"column bottoms {string.Join("/", bottoms.Select(b => b.ToString("0.##", CultureInfo.InvariantCulture)))}, Close top {closeTop:0.##}, gap {lastGap:0.##}");
+        }
+
+        dialog.Loaded += (_, _) => Report("Loaded");
+        dialog.Show();
+        Console.WriteLine($"  shown cloaked={cloaked} active={dialog.IsActive} dpi {VisualTreeHelper.GetDpi(dialog).PixelsPerDip:0.##}, "
+            + $"work area height {AudioFool.Services.DialogPlacement.WorkAreaOf(main).Height:0.##}");
+        Settle(60);
+        Report("+60 ms");
+        Settle(waitMs);
+        Report($"+{waitMs} ms");
+        var ok = Math.Abs(lastGap - sectionGap) < 0.6 && Math.Abs(lastSpare) < 0.6;
+        Console.WriteLine($"  fit {(ok ? "OK" : "WRONG")}: gap {lastGap:0.##} (want {sectionGap:0.##}), spare {lastSpare:0.##}");
+        dialog.Close();
+        Pump();
     }
 
     /// <summary>

@@ -27,11 +27,26 @@ public partial class StatisticsWindow : FluentWindow
         // can still be resized or maximised like any other.
         MaxHeight = Services.DialogPlacement.WorkAreaOf(owner).Height;
 
+        // The first fit, as the window shows, counts a standard window frame that
+        // the title bar then takes over as content (39 px at 100%), leaving that
+        // much empty above Close. Fit again once it is on screen, then let it be
+        // resized freely.
         Loaded += (_, _) =>
         {
             CenterOverOwner(owner);
-            SizeToContent = SizeToContent.Manual;
-            ClearValue(MaxHeightProperty);
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+            {
+                if (!IsVisible)
+                    return;
+                SizeToContent = SizeToContent.Manual;
+                SizeToContent = SizeToContent.Height;
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+                {
+                    CenterOverOwner(owner);
+                    SizeToContent = SizeToContent.Manual;
+                    ClearValue(MaxHeightProperty);
+                });
+            });
         };
     }
 
