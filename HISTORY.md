@@ -5208,6 +5208,33 @@ design decisions are in `design/progress.md`.
 - **Checks**: 1,303 tests. ThemeLab `--window stats`, `--window listening` (new decade
   checks), `--window shortcuts` (new) and `--menu 1` (extended).
 
+**Later the same day** (commits `2ff5703`, `f53414c`; details in `design/progress.md`):
+Listening History went to four columns (TOP ARTISTS, TOP ALBUMS, TOP TRACKS, RECENTLY
+PLAYED), 1,500 px wide, with Close and the sync line under RECENTLY PLAYED, and fits its
+cards once they load. **The user's call:** Tracks by Decade removed from the app
+altogether (its filter too; `LibraryStatistics.DecadesOf` stays in Core). A press beside
+the logo now leaves the menu open on release (`HookLogoAreaRelease`). Statistics no
+longer opens taller than its cards (a second fit once on screen).
+
+### 2026-12-07: session 87, Listening History's SUMMARY card; the status bar centred
+
+- **SUMMARY card** under TOP TRACKS in Listening History (the user's request, from a
+  "Wrapped" picture; committed `7d050e7`): the top artist's cover (their most-played
+  album the library holds), the top five artists and tracks side by side, and the
+  period's minutes. Follows the period; nothing clickable. **The user's calls:** no genre
+  (AudioFool has none), no Plays beside the minutes, the reference's salmon text and swirl
+  background left out. Checked in ThemeLab, Light and Dark, 100/125/150% and the 960
+  minimum. **Not verified:** a real cover from the drive, and the installed app.
+- **The status bar centred** (the user's request, plan approved as offered; `badb7c4`).
+  The chips sat 13 px under the playback bar and 5 px above the window's bottom: the
+  playback bar's 8 px bottom margin came before a 36 px status bar that centred them in
+  its own height only. `layout.playbackBarBottomMargin` 8 → 0 and `statusBarHeight`
+  36 → 44, both token files: the same strip, 9 px each side. **Offered, not picked:**
+  dropping the margin and keeping 36 px (5 px each side, cramped). Spec §2 and §6.8.
+  ThemeLab in Light and Dark: chips 865–891 in a 856–900 strip; a pixel diff against
+  the old build changed nothing above the status bar. 1,303 tests. Installed with
+  `tools\ship.ps1`; not yet seen by the user.
+
 ## Reference notes retired from the handoff
 
 
