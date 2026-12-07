@@ -25,6 +25,8 @@ public partial class MainWindow : FluentWindow
     private readonly DriveWatcher _drives = new();
     private readonly TaskbarControls _taskbarControls;
     private ArtWindow? _artWindow;
+    private MiniPlayerWindow? _miniPlayer;
+    private bool _closed;
     private string _typeAheadBuffer = "";
     private ListBox? _typeAheadTarget;
     private readonly DispatcherTimer _typeAheadTimer;
@@ -204,6 +206,9 @@ public partial class MainWindow : FluentWindow
     /// </summary>
     public void BringToFront()
     {
+        // From the mini player, the main window comes back in its place.
+        _miniPlayer?.Close();
+
         var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero)
             return;
@@ -215,6 +220,48 @@ public partial class MainWindow : FluentWindow
     }
 
     private const int SwRestore = 9;
+
+    /// <summary>
+    /// Ctrl+U and the logo menu's Mini Player (the user's request, 2026-12-07;
+    /// spec 6.11): the mini player in place of this window, which is hidden, not
+    /// closed, so everything carries on. Again, or closing the mini player any way
+    /// (Ctrl+U, a double-click on it, the taskbar), brings this window back as it was.
+    /// </summary>
+    internal void ToggleMiniPlayer()
+    {
+        if (_miniPlayer is { } open)
+        {
+            open.Close();
+            return;
+        }
+
+        var mini = new MiniPlayerWindow(_viewModel, this);
+        mini.Closed += (_, _) =>
+        {
+            _miniPlayer = null;
+            if (!_closed)
+                ShowMainAgain(this);
+        };
+        _miniPlayer = mini;
+        ShowMiniPlayerWindow(mini);
+        Hide();
+    }
+
+    /// <summary>
+    /// How the mini player is shown and this window brought back. Only ThemeLab
+    /// replaces them, so that nothing appears on the desktop or takes focus.
+    /// </summary>
+    public static Action<MiniPlayerWindow> ShowMiniPlayerWindow { get; set; } = window => window.Show();
+    public static Action<MainWindow> ShowMainAgain { get; set; } = main =>
+    {
+        main.Show();
+        main.BringToFront();
+    };
+
+    internal MiniPlayerWindow? MiniPlayer => _miniPlayer;
+
+    private void MiniPlayerMenuItem_Click(object sender, RoutedEventArgs e) =>
+        Dispatcher.BeginInvoke(ToggleMiniPlayer, DispatcherPriority.Input);
 
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
@@ -279,6 +326,8 @@ public partial class MainWindow : FluentWindow
     private void OnClosed(object? sender, EventArgs e)
     {
         Closed -= OnClosed;
+        _closed = true;
+        _miniPlayer?.Close();
         _hotkeys.Pressed -= OnHotkeyPressed;
         _hotkeys.Dispose();
         _drives.Changed -= OnDrivesChanged;

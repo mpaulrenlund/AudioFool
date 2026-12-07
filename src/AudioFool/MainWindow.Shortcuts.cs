@@ -18,7 +18,7 @@ public partial class MainWindow
     {
         None, PlayPause, Statistics, Analyze, Art, Shuffle, Scan, Repeat, BitPerfect,
         Search, Like, Mute, GoToPlaying, Previous, Next, VolumeUp, VolumeDown, Theme,
-        FindReplace, ListeningHistory, Genius, Lyrics,
+        FindReplace, ListeningHistory, Genius, Lyrics, MiniPlayer,
     }
 
     private const double VolumeStep = 0.05;
@@ -48,7 +48,8 @@ public partial class MainWindow
         // Statistics, Find and Replace and Listening History are modal, and
         // nothing should open mid-keystroke.
         if (shortcut is Shortcut.Statistics or Shortcut.Analyze or Shortcut.Art or Shortcut.Search
-            or Shortcut.FindReplace or Shortcut.ListeningHistory or Shortcut.Genius or Shortcut.Lyrics)
+            or Shortcut.FindReplace or Shortcut.ListeningHistory or Shortcut.Genius or Shortcut.Lyrics
+            or Shortcut.MiniPlayer)
             Dispatcher.BeginInvoke(() => RunShortcut(shortcut), DispatcherPriority.Input);
         else
             RunShortcut(shortcut);
@@ -99,6 +100,7 @@ public partial class MainWindow
             Key.E => Shortcut.Repeat,
             Key.B => Shortcut.BitPerfect,
             Key.T => Shortcut.Theme,
+            Key.U => Shortcut.MiniPlayer,
             Key.F => Shortcut.Search,
             Key.L => Shortcut.Like,
             Key.M => Shortcut.Mute,
@@ -162,6 +164,9 @@ public partial class MainWindow
             case Shortcut.Theme:
                 _viewModel.ToggleThemeCommand.Execute(null);
                 break;
+            case Shortcut.MiniPlayer:
+                ToggleMiniPlayer();
+                break;
             case Shortcut.Search:
                 SearchBox.Focus();
                 SearchBox.SelectAll();
@@ -188,6 +193,23 @@ public partial class MainWindow
                 _viewModel.StepVolume(-VolumeStep);
                 break;
         }
+    }
+
+    /// <summary>
+    /// A key pressed in the mini player: Ctrl+U back to this window, and the
+    /// playback shortcuts (Space, Ctrl+arrows, Mute, Shuffle, Repeat, Like,
+    /// Bit-Perfect, Theme). The ones that open a window or act on the library are
+    /// left out, as this window is hidden while the mini player shows.
+    /// </summary>
+    internal bool HandleMiniPlayerKey(Key key, ModifierKeys modifiers, bool isRepeat)
+    {
+        var shortcut = ResolveShortcut(key, modifiers, focused: null);
+        if (shortcut is not (Shortcut.MiniPlayer or Shortcut.PlayPause or Shortcut.Previous or Shortcut.Next
+            or Shortcut.VolumeUp or Shortcut.VolumeDown or Shortcut.Mute or Shortcut.Shuffle or Shortcut.Repeat
+            or Shortcut.Like or Shortcut.BitPerfect or Shortcut.Theme))
+            return false;
+
+        return HandleShortcut(key, modifiers, isRepeat, focused: null);
     }
 
     /// <summary>

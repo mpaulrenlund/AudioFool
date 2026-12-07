@@ -351,6 +351,7 @@ These only apply when AudioFool has focus:
 | **Ctrl+G** | [Genius](#genius) for the selected song, or the playing one if no song is selected |
 | **Ctrl+K** | [Lyrics](#lyrics) for the selected song, or the playing one if no song is selected |
 | **Ctrl+D** | Album-art viewer for the playing album, or the selected album if nothing is playing; Ctrl+D again closes it |
+| **Ctrl+U** | Mini player: a small always-on-top window with the playing song, in place of the main window (also in the logo menu). It opens in the main display's bottom-right corner; drag it to move it. Ctrl+U again, a double-click on it, or closing it brings the main window back. Space, the Ctrl+arrows and the other playback keys work in it too |
 | **+ / −** (in the album-art viewer) | Zoom in / out at the centre of the cover. **0** shows the whole cover again. Ctrl may be held too, as in a browser |
 
 **Zooming the album-art viewer.** The mouse wheel zooms in and out at the pointer,

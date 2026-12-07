@@ -46,6 +46,7 @@ public static class ShortcutGuide
                 new("Ctrl+K", "Lyrics for the selected song, or the playing one"),
                 new("Ctrl+D", "Album art for the playing album, or the selected one; again to close"),
                 new("Ctrl+T", "Light / dark theme"),
+                new("Ctrl+U", "Mini player / back to the full window"),
                 new("Escape", "Close the album art, or this window"),
             ]),
         ];

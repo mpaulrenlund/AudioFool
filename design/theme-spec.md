@@ -166,6 +166,7 @@ Font: **Segoe UI Variable Text**, falling back to **Segoe UI**.
 | Now-playing artist | 14 px | 600 | `accent.playback` | The seekbar's colour: or the cover's, as the seekbar (§6.7, *Cover colour*). `accent.blue` until 2026-11-12 |
 | Now-playing details and format lines | 13 px | 400 | `text.muted` | "MP3 · 320 kbps · 44.1 kHz" / "Lossy" |
 | Lyric line (Lyrics window) | 20 px | 600 | `text.secondary` | Line height 1.3. Sung lines `text.muted`, the line being sung the seekbar's colour; untimed lyrics `text.primary` (§6.10) |
+| Mini player: title / artist / album | 14 / 12.5 / 12.5 px | 600 / 600 / 400 | `text.primary` / `accent.playback` / `text.muted` | The artist in the seekbar's colour, or the cover's (§6.11) |
 | Time labels (seekbar) | 12 px | 400 | `text.muted` | Tabular figures |
 | Output readout | 11.5 px | 400 | `text.muted` | |
 | Search text / placeholder | 13 px | 400 | `text.primary` / `text.placeholder` | Placeholder: "Search" |
@@ -328,6 +329,7 @@ A panel-styled bar: `panel.bg`, 1 px `panel.border`, 4 px radius, inset top high
 - the **seekbar's played part**, the waveform's and the plain groove's (for `slider.seekFill`);
 - outside the bar, the **album header's EQ panel**: its curve, dots and compact shading (for `accent.playback`; 2026-11-16, session 80, the user's call: the playing cover's, so the curve is the seekbar's colour, §6.5);
 - outside the main window, the **Lyrics window's line being sung** (for `accent.playback`; 2026-11-30, the user's call, as the phone's Lyrics screen: the seekbar's colour). A line is lit only while the window's song is the one playing, so the playing cover is that song's (§6.10).
+- in the **mini player**, what it is on the bar: the artist's name, Previous's, Play/Pause's and Next's icons, and the progress line's played part (2026-12-07, §6.11).
 
 Nothing else changes: Repeat and Shuffle, the title and the two grey lines, the volume slider, the song table's now-playing row and triangle, and every other window keep the theme's colours. The one other place a cover's colour shows is the album header's artist name, from the header's own cover (§6.5). (The phone also colours Repeat and Shuffle when on, a ring round Play/Pause in Light and the glow at the top; offered, not chosen.)
 
@@ -383,6 +385,20 @@ The user's request: "Similar to the Android version of AudioFool … right-click
 - **Under the lyrics:** where they came from, in `type.timeLabel`, `lyrics.sourceTop` below: "Timed lyrics from the song's .lrc file", "Lyrics from the song's tags, without timing", "Timed lyrics from LRCLIB".
 - **Instead of lyrics**, a line as the Genius window's message: "Looking for lyrics…", "No lyrics found for this song.", "LRCLIB lists this song as an instrumental.", or "Couldn't look up the lyrics." with the reason under it and a **Try again** link.
 - **Where they come from** (the phone's rule): the song's .lrc file beside it; then its tags (an ID3v2 SYLT frame in milliseconds, then USLT, LYRICS, SYNCEDLYRICS, UNSYNCEDLYRICS), timed over plain; then LRCLIB (lrclib.net, no key), told the artist, title, album and length, only when the files have none. Read-only: nothing is written to the music, its folder or the library cache.
+
+### 6.11 Mini player (added 2026-12-07)
+
+The user's request: "Can we create a mini player for this app? It should be similar to this picture, but please include the Album name below the Artist. CTRL+U would be a good keyboard shortcut", with a screenshot of a small dark strip: cover, title, artist, three flat transport icons, a thin progress line. Later the same day: it opens in the main display's bottom-right corner, **every time** (the user's call). Sizes in `miniPlayer.*` and `type.miniTitle`, `type.miniArtist`, `type.miniAlbum`; no new colours.
+
+- **Opening and closing:** **Ctrl+U**, or the logo menu's **Mini Player** (between Listening History and Settings, alphabetical; "Ctrl+U" shown). The main window is hidden, not closed: playback, scans and saves carry on. **Ctrl+U again, a double-click on the mini player, or closing it** (Alt+F4, the taskbar) brings the main window back as it was. Starting AudioFool again (a second copy, or a song opened from Explorer) brings the main window back too.
+- **The window:** `miniPlayer.width` (340) wide, as tall as its content; no title bar, not resizable, **always on top**, its own taskbar button (titled as the main window). Rounded corners and the frame Windows draws, as the other windows. A drag anywhere but the buttons and the progress line moves it. It opens `miniPlayer.screenMargin` (16) in from the right and bottom edges of the main display's work area (above the taskbar), every time; where it was dragged is not remembered.
+- **Layout:** `panel.bg`, `miniPlayer.paddingX` × `miniPlayer.paddingY` (12 × 10). A row: the cover (`miniPlayer.artSize` 52, `art.border`, `shadow.nowPlayingArt`, the music-note placeholder without one); `miniPlayer.artGap` (12); three lines `miniPlayer.lineGap` (1) apart, each trimmed with "…": **title** (`type.miniTitle`, 14/600, `text.primary`), **artist** (`type.miniArtist`, 12.5/600, `accent.playback`), **album** (`type.miniAlbum`, 12.5/400, `text.muted`); `miniPlayer.textToButtonsGap` (6); **Previous, Play/Pause, Next**. Under the row, `miniPlayer.progressGap` (9) below, the **progress line** across the full inner width.
+- **Buttons:** flat icons with no face, as in the user's picture: the playback bar's glyphs, Previous and Next `miniPlayer.icons.previous`/`.next` (16) in `control.iconNeutral` in a `miniPlayer.buttonSize` (32) hit area, Play/Pause `miniPlayer.icons.playPause` (22) in `control.playPause` in a `miniPlayer.playButtonSize` (36) one; a triangle while paused, two bars while playing. No hover colour (as the speaker button). No Shuffle, Repeat or volume.
+- **Progress line:** `miniPlayer.progressHeight` (4) tall, `miniPlayer.progressRadius` (2), the groove `slider.track`, the played part `slider.seekFill`. No handle and no times. A click anywhere on its `miniPlayer.progressHitHeight` (12) strip plays from there.
+- **Cover colour:** as on the playback bar (§6.7, *Cover colour*): the artist's name, the three icons and the played part take the playing cover's colour, fitted the same way; no ring or glow (no faces). The rest keeps the theme's.
+- **Nothing playing:** the note placeholder, empty lines, the progress line all groove; the buttons work as the bar's.
+- **Keys in it:** Ctrl+U, and the playback shortcuts only: Space, Ctrl+Left/Right, Ctrl+Up/Down, Ctrl+M, Ctrl+S, Ctrl+E, Ctrl+L, Ctrl+B, Ctrl+T. The ones that open a window or work on the library do nothing there.
+- **Theme:** follows a switch while it is open, as every window.
 
 ---
 

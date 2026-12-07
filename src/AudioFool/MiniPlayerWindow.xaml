@@ -1,0 +1,179 @@
+<ui:FluentWindow x:Class="AudioFool.MiniPlayerWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:theme="clr-namespace:AudioFool.Theming"
+                 Title="{Binding WindowTitle}"
+                 Icon="/Resources/AudioFool.ico"
+                 Width="{theme:Token miniPlayer.width}"
+                 MinWidth="0" MinHeight="0"
+                 SizeToContent="Height"
+                 ResizeMode="NoResize"
+                 Topmost="True"
+                 WindowStartupLocation="Manual"
+                 WindowBackdropType="None"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowCornerPreference="Round">
+
+    <!--
+        The mini player (the user's request, 2026-12-07; spec 6.11): the playing
+        song in a small window that stays on top, in place of the main window.
+        Ctrl+U swaps the two; so does a double-click here. No title bar: a drag
+        anywhere but the buttons and the progress line moves it. It opens in the
+        main display's bottom-right corner every time (MiniPlayerPlacement).
+        The cover's colour reaches what it reaches on the playback bar (6.7):
+        the artist's name, the three icons and the progress line's played part.
+        No new colours.
+    -->
+    <ui:FluentWindow.Resources>
+        <Style x:Key="MiniButton" TargetType="ButtonBase" BasedOn="{StaticResource theme.bareIconButton}">
+            <Setter Property="Width" Value="{theme:Token miniPlayer.buttonSize}" />
+            <Setter Property="Height" Value="{theme:Token miniPlayer.buttonSize}" />
+            <Setter Property="Foreground" Value="{DynamicResource color.control.iconNeutral}" />
+        </Style>
+    </ui:FluentWindow.Resources>
+
+    <Border x:Name="Root"
+            Background="{DynamicResource color.panel.bg}"
+            Padding="{theme:Thickness X=miniPlayer.paddingX, Y=miniPlayer.paddingY}"
+            MouseLeftButtonDown="Root_MouseLeftButtonDown">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="{theme:Token miniPlayer.artGap}" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="{theme:Token miniPlayer.textToButtonsGap}" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- The cover, as the playback bar's: art.border, its shadow, the note with none. -->
+                <Border Grid.Column="0"
+                        Width="{theme:Token miniPlayer.artSize}"
+                        Height="{theme:Token miniPlayer.artSize}"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource color.panel.bg}"
+                        BorderBrush="{DynamicResource color.art.border}"
+                        BorderThickness="{theme:Token layout.panelBorder}"
+                        Effect="{DynamicResource shadow.nowPlayingArt}">
+                    <Grid>
+                        <ui:SymbolIcon Symbol="MusicNote224"
+                                       FontSize="{theme:Token playbackBar.placeholderIconSize}"
+                                       Foreground="{DynamicResource color.text.muted}"
+                                       Visibility="{Binding NowPlayingArt, Converter={StaticResource NullToVisible}}" />
+                        <Image Source="{Binding NowPlayingArt}" Stretch="UniformToFill"
+                               Visibility="{Binding NowPlayingArt, Converter={StaticResource NullToCollapsed}}" />
+                    </Grid>
+                </Border>
+
+                <!-- Title, artist (the seekbar's colour, as the bar's), album. -->
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <TextBlock x:Name="MiniTitle"
+                               Text="{Binding NowPlaying.DisplayTitle, FallbackValue='', TargetNullValue=''}"
+                               Style="{DynamicResource type.miniTitle}"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="MiniArtist"
+                               Text="{Binding NowPlaying.Artist, FallbackValue='', TargetNullValue=''}"
+                               Style="{DynamicResource type.miniArtist}"
+                               theme:CoverAccent.Color="{Binding NowPlayingCoverColor}"
+                               theme:CoverAccent.Keys="color.accent.playback"
+                               Margin="{theme:Thickness Top=miniPlayer.lineGap}"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="MiniAlbum"
+                               Text="{Binding NowPlaying.Album, FallbackValue='', TargetNullValue=''}"
+                               Style="{DynamicResource type.miniAlbum}"
+                               Margin="{theme:Thickness Top=miniPlayer.lineGap}"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="MiniPrevious"
+                            Style="{StaticResource MiniButton}"
+                            theme:CoverAccent.Color="{Binding NowPlayingCoverColor}"
+                            theme:CoverAccent.Keys="color.control.iconNeutral"
+                            Command="{Binding PreviousCommand}"
+                            AutomationProperties.Name="Previous track">
+                        <Viewbox Width="{theme:Token miniPlayer.icons.previous}" Height="{theme:Token miniPlayer.icons.previous}">
+                            <Canvas Width="24" Height="24">
+                                <Path Style="{StaticResource theme.iconStroke}" Data="M 6,5 V 19" />
+                                <Path Style="{StaticResource theme.iconFill}" Data="M 18,5.5 L 8.5,12 L 18,18.5 Z" />
+                            </Canvas>
+                        </Viewbox>
+                    </Button>
+
+                    <Button x:Name="MiniPlayPause"
+                            Style="{StaticResource MiniButton}"
+                            Width="{theme:Token miniPlayer.playButtonSize}"
+                            Height="{theme:Token miniPlayer.playButtonSize}"
+                            Foreground="{DynamicResource color.control.playPause}"
+                            theme:CoverAccent.Color="{Binding NowPlayingCoverColor}"
+                            theme:CoverAccent.Keys="color.control.playPause"
+                            Margin="{theme:Thickness Left=miniPlayer.buttonGap}"
+                            Command="{Binding TogglePlayCommand}"
+                            AutomationProperties.Name="Play/Pause">
+                        <Viewbox Width="{theme:Token miniPlayer.icons.playPause}" Height="{theme:Token miniPlayer.icons.playPause}">
+                            <Grid>
+                                <Canvas Width="24" Height="24" UseLayoutRounding="False"
+                                        Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVisibility}}">
+                                    <Rectangle Style="{StaticResource theme.iconSolid}" Canvas.Left="6.5" Canvas.Top="5" Width="4" Height="14" RadiusX="1.2" RadiusY="1.2" />
+                                    <Rectangle Style="{StaticResource theme.iconSolid}" Canvas.Left="13.5" Canvas.Top="5" Width="4" Height="14" RadiusX="1.2" RadiusY="1.2" />
+                                </Canvas>
+                                <Canvas Width="24" Height="24"
+                                        Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVisibility}, ConverterParameter=Inverse}">
+                                    <Path Style="{StaticResource theme.iconSolid}"
+                                          Data="M 8.5,5.2 V 18.8 A 0.8,0.8 0 0 0 9.7,19.5 L 19.9,12.7 A 0.8,0.8 0 0 0 19.9,11.3 L 9.7,4.5 A 0.8,0.8 0 0 0 8.5,5.2 Z" />
+                                </Canvas>
+                            </Grid>
+                        </Viewbox>
+                    </Button>
+
+                    <Button x:Name="MiniNext"
+                            Style="{StaticResource MiniButton}"
+                            theme:CoverAccent.Color="{Binding NowPlayingCoverColor}"
+                            theme:CoverAccent.Keys="color.control.iconNeutral"
+                            Margin="{theme:Thickness Left=miniPlayer.buttonGap}"
+                            Command="{Binding NextCommand}"
+                            AutomationProperties.Name="Next track">
+                        <Viewbox Width="{theme:Token miniPlayer.icons.next}" Height="{theme:Token miniPlayer.icons.next}">
+                            <Canvas Width="24" Height="24">
+                                <Path Style="{StaticResource theme.iconStroke}" Data="M 18,5 V 19" />
+                                <Path Style="{StaticResource theme.iconFill}" Data="M 6,5.5 L 15.5,12 L 6,18.5 Z" />
+                            </Canvas>
+                        </Viewbox>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!--
+                The progress line: the seekbar's groove, thinner, the played part in
+                slider.seekFill or the cover's colour. A click seeks there. The strip
+                taking the click is taller than the line, so it is easy to hit.
+            -->
+            <Grid x:Name="Progress" Grid.Row="1"
+                  Height="{theme:Token miniPlayer.progressHitHeight}"
+                  Margin="{theme:Thickness Top=miniPlayer.progressGap}"
+                  Background="Transparent"
+                  Cursor="Hand"
+                  MouseLeftButtonDown="Progress_MouseLeftButtonDown"
+                  AutomationProperties.Name="Song position">
+                <Border Height="{theme:Token miniPlayer.progressHeight}"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource color.slider.track}"
+                        CornerRadius="{theme:Token miniPlayer.progressRadius}" />
+                <Border x:Name="ProgressFill"
+                        Width="0"
+                        Height="{theme:Token miniPlayer.progressHeight}"
+                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                        Background="{DynamicResource color.slider.seekFill}"
+                        theme:CoverAccent.Color="{Binding NowPlayingCoverColor}"
+                        theme:CoverAccent.Keys="color.slider.seekFill"
+                        CornerRadius="{theme:Token miniPlayer.progressRadius}" />
+            </Grid>
+        </Grid>
+    </Border>
+</ui:FluentWindow>

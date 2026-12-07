@@ -141,7 +141,10 @@
     "eqName": { "size": 13, "weight": 600, "color": "text.primary" },
     "eqLabel": { "size": 12, "weight": 400, "color": "text.muted" },
     "eqAxis": { "size": 11, "weight": 400, "color": "text.muted" },
-    "eqGain": { "size": 11, "weight": 400, "color": "text.secondary" }
+    "eqGain": { "size": 11, "weight": 400, "color": "text.secondary" },
+    "miniTitle": { "size": 14, "weight": 600, "color": "text.primary" },
+    "miniArtist": { "size": 12.5, "weight": 600, "color": "accent.playback" },
+    "miniAlbum": { "size": 12.5, "weight": 400, "color": "text.muted" }
   },
   "layout": {
     "designSize": { "width": 1720, "height": 1080 },
@@ -223,6 +226,7 @@
   },
   "genius": { "width": 760, "creditLabelWidth": 150, "entryGap": 14 },
   "lyrics": { "width": 640, "linePaddingX": 8, "linePaddingY": 5, "currentScale": 1.06, "breakHeight": 18, "anchor": 0.3, "followAgainMs": 3000, "changeMs": 250, "tickMs": 50, "sourceTop": 16 },
+  "miniPlayer": { "width": 340, "paddingX": 12, "paddingY": 10, "artSize": 52, "artGap": 12, "lineGap": 1, "textToButtonsGap": 6, "buttonSize": 32, "playButtonSize": 36, "buttonGap": 0, "icons": { "previous": 16, "next": 16, "playPause": 22 }, "progressGap": 9, "progressHeight": 4, "progressRadius": 2, "progressHitHeight": 12, "screenMargin": 16 },
   "findReplace": {
     "ownerMarginX": 48, "height": 620, "minWidth": 640, "minHeight": 420,
     "optionGap": 20, "gridGap": 12,

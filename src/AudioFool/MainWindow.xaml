@@ -369,6 +369,12 @@
                                       Icon="{ui:SymbolIcon History24}"
                                       Command="{Binding ShowListeningHistoryCommand}" />
 
+                            <!-- The mini player in place of this window (2026-12-07, spec 6.11). -->
+                            <MenuItem Header="Mini Player"
+                                      InputGestureText="Ctrl+U"
+                                      Icon="{ui:SymbolIcon WindowNew24}"
+                                      Click="MiniPlayerMenuItem_Click" />
+
                             <MenuItem x:Name="SettingsMenuItem"
                                       Header="Settings"
                                       Icon="{ui:SymbolIcon Settings24}">

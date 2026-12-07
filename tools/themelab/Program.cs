@@ -475,6 +475,9 @@ internal static partial class Program
         if (which == "lyrics")
             return RunLyrics(main, outPath, w, h, scale);
 
+        if (which == "miniplayer")
+            return RunMiniPlayer(main, vm, outPath, scale);
+
         if (which == "headeraccent")
             return RunHeaderAccent(main, vm, outPath, w, h, scale);
 
@@ -4380,7 +4383,7 @@ internal static partial class Program
             (System.Windows.Input.Key.B, "BitPerfect"), (System.Windows.Input.Key.F, "Search"), (System.Windows.Input.Key.L, "Like"),
             (System.Windows.Input.Key.M, "Mute"), (System.Windows.Input.Key.J, "GoToPlaying"), (System.Windows.Input.Key.Left, "Previous"),
             (System.Windows.Input.Key.Right, "Next"), (System.Windows.Input.Key.Up, "VolumeUp"), (System.Windows.Input.Key.Down, "VolumeDown"),
-            (System.Windows.Input.Key.T, "Theme"), (System.Windows.Input.Key.A, "None"), (System.Windows.Input.Key.C, "None"),
+            (System.Windows.Input.Key.T, "Theme"), (System.Windows.Input.Key.U, "MiniPlayer"), (System.Windows.Input.Key.A, "None"), (System.Windows.Input.Key.C, "None"),
         };
         foreach (var (where, at) in new (string, DependencyObject?)[] { ("window", null), ("song table", grid), ("Artists", artistList), ("Shuffle button", shuffleButton) })
         {
