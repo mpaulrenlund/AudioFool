@@ -143,27 +143,12 @@ about step 1 (ask; don't re-explain), then step 2, then step 3, then which of 4 
      bottom) and double-click a song (the dot turns yellow/red beside "Can't open …"); Enter
      and Ctrl+S in a tag window; the shortcut text in the logo menu and the song menu;
      Statistics with no Minimize.
-   - **Session 80:** the EQ panel (album, playlist, seekbar's colour, compact
-     below ~1396 px, click opens Peace, edits show on switching back); the chip's
-     double-click; the headers' shuffle icons.
-   - **Session 79, the equalizer:** a preset (dot lit, "· EQ"); switching mid-song
-     without a click; Bit-Perfect with it on; a DSD album in Bit-Perfect with it on (no
-     "· EQ"); still chosen after a restart; Open Peace… and an edit heard once the menu
-     opens; an AutoEq `.txt` in the EQ folder.
-   - **Session 78:** the bar's artist name now the seekbar's colour (in Light a little
-     harder to read than the old blue), a black-and-white cover's grey.
-   - **Session 77:** the album header's artist name in its cover's colour (browse a few
-     albums, and a theme switch), and Dark's Play/Pause glow going on pause. The bar's
-     cover colour itself the user has seen (their screenshot that asked for the header).
-   - **Session 76:** Statistics → ARTIST VS ALBUM ARTIST, a click on a row, and a
-     fixed track leaving the filter. LEADING ZEROS: the one-time re-read on the first
-     start ("Updating the library for this version…", about a minute), then the row,
-     and an album leaving it after Edit Album Tags → Remove Leading Zeros.
    - **Session 83:** the cover viewer: the wheel or a pinch zooms at the pointer, + / − /
      0, a drag moves a zoomed cover, the open and closed hand pointers.
-   - **Sessions 39–71** (the × after the status text, drives coming and going, Explorer
-     double-clicks, Clear All, album saves, a Bit-Perfect rate change, playlist edge
-     scrolling): the list is in `HISTORY.md`, *Retired from HANDOFF.md, 2026-12-03*.
+   - **Sessions 39–80** (the × after the status text, drives, Explorer double-clicks,
+     Clear All, album saves, a Bit-Perfect rate change, playlist edge scrolling; the
+     equalizer and EQ panel, the cover colours, ARTIST VS ALBUM ARTIST, LEADING ZEROS):
+     the lists are in `HISTORY.md`, *Retired from HANDOFF.md*, 2026-12-03 and 2026-12-07.
 3. **The close X that sometimes ignores clicks** (sessions 51, 59 and 66). In tag
    windows and Statistics the X sometimes ignored **several clicks in a row**. Since
    session 66 `Services/CloseButtonSafetyNet` clicks the X when WPF-UI loses a click, and
