@@ -16,7 +16,8 @@ namespace ThemeLab;
 /// in it plus two it doesn't hold, on a fixed clock. Nothing is saved and nothing
 /// reaches GitHub. Checks the tiles, the rows and which can be clicked, the
 /// period switch, the phone's plays arriving with a sync, the sync line, and
-/// clicks on an artist, an album and a song, the three columns, applied to the main window.
+/// clicks on an artist, an album and a song, the three columns, applied to the main window,
+/// and the SUMMARY card (a stand-in cover, the songs asked for it recorded).
 /// Renders &lt;out&gt;.png, and for loaded also &lt;out&gt;-lastyear.png.
 /// </summary>
 internal static partial class Program
@@ -86,7 +87,16 @@ internal static partial class Program
             sync.OnSync = () => log.Add(Make(0, HistoryNow.AddMinutes(-5), 200_000, "phone")); // the phone's latest, arriving with the sync
 
         var clock = new HistorySyncClock(HistoryNow);
-        using var history = new ListeningHistoryViewModel(log, vm.StatisticsTracks, sync, clock);
+
+        // The SUMMARY cover: a stand-in picture, whichever song is asked; the songs asked are kept.
+        var coversAsked = new List<AudioFool.Core.Models.Track>();
+        Task<System.Windows.Media.Imaging.BitmapSource?> LoadCover(AudioFool.Core.Models.Track t)
+        {
+            coversAsked.Add(t);
+            return Task.FromResult<System.Windows.Media.Imaging.BitmapSource?>(MakeCover());
+        }
+
+        using var history = new ListeningHistoryViewModel(log, vm.StatisticsTracks, sync, clock, LoadCover);
         var dialog = new ListeningHistoryWindow(history, main);
         var load = history.LoadAsync();
         for (var i = 0; i < 100 && !load.IsCompleted; i++)
@@ -96,10 +106,15 @@ internal static partial class Program
         {
             dialog.ApplyTemplate();
             var root = (FrameworkElement)dialog.Content;
-            root.Measure(new Size(w, double.PositiveInfinity));
-            var height = Math.Ceiling(root.DesiredSize.Height);
-            root.Arrange(new Rect(0, 0, w, height));
-            root.UpdateLayout();
+            // Twice: the SUMMARY cover's height follows its width, known only after the first pass.
+            var height = 0.0;
+            for (var pass = 0; pass < 2; pass++)
+            {
+                root.Measure(new Size(w, double.PositiveInfinity));
+                height = Math.Ceiling(root.DesiredSize.Height);
+                root.Arrange(new Rect(0, 0, w, height));
+                root.UpdateLayout();
+            }
             var bar = Descendants<Wpf.Ui.Controls.TitleBar>(root).First();
             RaiseLoaded(bar);
             Settle(400);
@@ -187,8 +202,11 @@ internal static partial class Program
             Settle(100);
         }
 
+        var card = (FrameworkElement)dialog.FindName("SummaryCard");
         if (state == "empty")
         {
+            Check(!history.HasSummary && card.Visibility == Visibility.Collapsed && history.SummaryCover is null && coversAsked.Count == 0,
+                "nothing played: no SUMMARY card, no cover asked for");
             CheckShown();
             Check(history.Tiles.All(t => t.Value == "0") && history.TopArtists.Count == 0 && history.Recent.Count == 0,
                 "nothing played: zeros, no rows");
@@ -230,6 +248,47 @@ internal static partial class Program
             "phone plays marked, the desktop's not");
         Check(state != "loaded" || sync!.Calls == 1, "one sync when the window opens");
 
+        // The SUMMARY card (2026-12-07): under TOP TRACKS, a square cover of the top
+        // artist's, five artists and five track titles side by side, the minutes.
+        void CheckSummary(string when)
+        {
+            Console.WriteLine($"  summary ({when}): artists [{string.Join(", ", history.SummaryArtists.Select(l => l.AccessibleName))}]");
+            Console.WriteLine($"  summary ({when}): tracks [{string.Join(", ", history.SummaryTracks.Select(l => l.AccessibleName))}], minutes {history.SummaryMinutes}, "
+                + $"covers asked: {string.Join(" | ", coversAsked.Select(t => $"{t.Artist} / {t.Album}"))}");
+            var expectCount = Math.Min(ListeningHistoryViewModel.SummaryCount, history.TopArtists.Count);
+            Check(history.HasSummary && card.Visibility == Visibility.Visible, $"{when}: the SUMMARY card shows");
+            Check(history.SummaryArtists.Count == expectCount
+                  && history.SummaryArtists.Select(l => l.Name).SequenceEqual(history.TopArtists.Take(expectCount).Select(r => r.Label))
+                  && history.SummaryArtists.Select(l => l.Rank).SequenceEqual(Enumerable.Range(1, expectCount)),
+                $"{when}: the top {expectCount} artists, numbered, as TOP ARTISTS");
+            Check(history.SummaryTracks.Count == Math.Min(ListeningHistoryViewModel.SummaryCount, history.TopTracks.Count)
+                  && history.SummaryTracks.Zip(history.TopTracks).All(p => p.Second.Label.StartsWith(p.First.Name + " · ") || p.Second.Label == p.First.Name)
+                  && history.SummaryTracks.All(l => !l.Name.Contains(" · ")),
+                $"{when}: the top tracks by title alone, as TOP TRACKS");
+            Check(history.SummaryMinutes == history.Tiles[0].Value, $"{when}: minutes '{history.SummaryMinutes}' as the Minutes tile");
+            var top = ListeningMatch.Key(history.TopArtists[0].Label);
+            Check(history.SummaryCover is not null && coversAsked.Count > 0 && ListeningMatch.Key(coversAsked[^1].Artist) == top,
+                $"{when}: a cover shown, from a song of the top artist's");
+        }
+        CheckSummary("Year to Date");
+        Check(coversAsked.Count == 1 && ListeningMatch.Key(coversAsked[0].Album) == ListeningMatch.Key(picks[0].Album),
+            $"the cover asked for is the top artist's most-played album, '{picks[0].Album}'");
+
+        var trackPanel = (FrameworkElement)dialog.FindName("TopTrackList");
+        var coverBox = ((FrameworkElement)dialog.FindName("SummaryCover")).TransformToAncestor(root).TransformBounds(new Rect(((FrameworkElement)dialog.FindName("SummaryCover")).RenderSize));
+        var cardBox = card.TransformToAncestor(root).TransformBounds(new Rect(card.RenderSize));
+        var tracksBox = trackPanel.TransformToAncestor(root).TransformBounds(new Rect(trackPanel.RenderSize));
+        var artistsBox = ((FrameworkElement)dialog.FindName("SummaryArtistList")).TransformToAncestor(root).TransformBounds(new Rect(((FrameworkElement)dialog.FindName("SummaryArtistList")).RenderSize));
+        var songsBox = ((FrameworkElement)dialog.FindName("SummaryTrackList")).TransformToAncestor(root).TransformBounds(new Rect(((FrameworkElement)dialog.FindName("SummaryTrackList")).RenderSize));
+        var minutesBox = ((FrameworkElement)dialog.FindName("SummaryMinutes")).TransformToAncestor(root).TransformBounds(new Rect(((FrameworkElement)dialog.FindName("SummaryMinutes")).RenderSize));
+        Console.WriteLine($"  summary card {cardBox}, cover {coverBox}, artists {artistsBox}, tracks {songsBox}, minutes {minutesBox}; TOP TRACKS list {tracksBox}; RECENTLY PLAYED list {recentBox}, Close {closeBox}");
+        Check(cardBox.Top > tracksBox.Bottom && Math.Abs(cardBox.Left - (tracksBox.Left - 15)) < 2, "the card sits under TOP TRACKS, in its column");
+        Check(Math.Abs(coverBox.Width - coverBox.Height) < 1 && Math.Abs(coverBox.Width - tracksBox.Width) < 1 && coverBox.Left >= cardBox.Left && coverBox.Right <= cardBox.Right,
+            $"the cover is square ({coverBox.Width:0} x {coverBox.Height:0}) and inside the card");
+        Check(artistsBox.Top > coverBox.Bottom && Math.Abs(artistsBox.Top - songsBox.Top) < 1 && songsBox.Left > artistsBox.Right
+              && minutesBox.Top > Math.Max(artistsBox.Bottom, songsBox.Bottom) && minutesBox.Bottom < cardBox.Bottom,
+            "under the cover: artists and tracks side by side, then the minutes, all inside the card");
+
         var buttons = Descendants<Button>(root).Where(b => b.DataContext is ListeningRow).ToList();
         Check(buttons.Count(b => b.IsEnabled) == buttons.Count(b => ((ListeningRow)b.DataContext).IsClickable), "row buttons enabled only when clickable");
         var radios = Descendants<RadioButton>(root).ToList();
@@ -251,6 +310,7 @@ internal static partial class Program
             $"Last Year: {history.Tiles[1].Value} plays, {history.Tiles[0].Value} min, {history.TopArtists.Count} artists, first '{history.TopArtists.FirstOrDefault()?.Value}'");
         Check(history.Recent.Count == 20 && history.Recent[0].Value == "5 min ago", "recent plays don't follow the period");
         Check(radios.Select(r => r.ActualWidth).SequenceEqual(widths), "the words keep their widths when the choice moves");
+        CheckSummary("Last Year");
         Render(Path.ChangeExtension(outPath, null) + "-lastyear.png");
 
         radios[1].IsChecked = true;

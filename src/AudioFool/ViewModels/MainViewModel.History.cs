@@ -119,7 +119,8 @@ public sealed partial class MainViewModel : IHistorySync
         if (Application.Current.MainWindow is not { } owner)
             return;
 
-        using var history = new ListeningHistoryViewModel(_listens, _folderFilteredLibrary.AllTracks, this);
+        using var history = new ListeningHistoryViewModel(_listens, _folderFilteredLibrary.AllTracks, this,
+            loadCover: t => _artService.GetTrackArtAsync(t, ListeningHistoryViewModel.SummaryCoverWidth));
         if (new ListeningHistoryWindow(history, owner).ShowDialog() == true && history.Chosen is { Target: { } target } row)
             NavigateTo(target, row.Kind);
     }

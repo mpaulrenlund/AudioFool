@@ -503,9 +503,10 @@ Logo menu → **Listening History** (or **Ctrl+Y**) shows it, laid out like Stat
   1,040 min", with bars measured by plays against the first.
 - **RECENTLY PLAYED**: the last 20 plays, newest first, whatever the period; plays from
   the phone end in "· Phone".
-- **TRACKS BY DECADE**, under TOP ALBUMS: the library's tracks by the decade of their
-  Year tag, whatever the period (it counts the library, not plays). A click narrows the
-  library to that decade, as Library Statistics' rows do.
+- **SUMMARY**, under TOP TRACKS: the period at a glance. A cover of the top artist's
+  (their most-played album's, or any of theirs the library holds), the top five artists
+  and tracks side by side, and the minutes. It follows the period; nothing on it is
+  clickable.
 - **The line beside Close** says whether the phone's plays are included and when they
   were last fetched.
 

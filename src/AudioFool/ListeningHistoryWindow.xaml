@@ -130,6 +130,30 @@
             <Setter Property="Focusable" Value="False" />
         </Style>
 
+        <!-- One numbered line of the SUMMARY card: the rank in the track numbers' grey, the name as a row's. Not clickable. -->
+        <DataTemplate x:Key="SummaryLineTemplate">
+            <Grid Margin="{theme:Thickness Bottom=listeningHistory.summaryRowGap}"
+                  AutomationProperties.Name="{Binding AccessibleName}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{theme:Token listeningHistory.summaryRankWidth}" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding Rank}" Style="{DynamicResource type.trackNumber}"
+                           VerticalAlignment="Bottom" />
+                <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{DynamicResource type.songTitle}"
+                           TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </DataTemplate>
+
+        <Style x:Key="SummaryList" TargetType="ItemsControl">
+            <Setter Property="ItemTemplate" Value="{StaticResource SummaryLineTemplate}" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+
+        <Style x:Key="SummaryLabel" TargetType="TextBlock" BasedOn="{StaticResource type.albumMeta}">
+            <Setter Property="Margin" Value="{theme:Thickness Bottom=listeningHistory.summaryLabelGap}" />
+        </Style>
+
         <Style x:Key="Section" TargetType="HeaderedContentControl" BasedOn="{StaticResource theme.panel}">
             <Setter Property="Margin" Value="{theme:Thickness Bottom=statistics.sectionGap}" />
         </Style>
@@ -283,6 +307,54 @@
                                                Tag="{Binding ElementName=TopTrackList}" />
                                     <ItemsControl x:Name="TopTrackList" ItemsSource="{Binding TopTracks}"
                                                   Style="{StaticResource SectionList}" />
+                                </StackPanel>
+                            </HeaderedContentControl>
+
+                            <!-- The period at a glance (the user's request, 2026-12-07, after a
+                                 "Wrapped" picture): a cover of the top artist's, the top five
+                                 artists and tracks, the minutes. Theme colours only, no genre,
+                                 nothing to click; hidden when nothing was played. -->
+                            <HeaderedContentControl x:Name="SummaryCard" Style="{StaticResource Section}"
+                                                    Visibility="{Binding HasSummary, Converter={StaticResource BoolToVisibility}}">
+                                <HeaderedContentControl.Header>
+                                    <TextBlock Text="SUMMARY" Style="{StaticResource SectionHeader}" />
+                                </HeaderedContentControl.Header>
+                                <StackPanel Margin="{theme:Thickness X=layout.panelHeaderPaddingX, Y=statistics.sectionPaddingY}">
+                                    <!-- Square: as tall as the card is wide. -->
+                                    <Border x:Name="SummaryCover"
+                                            Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}}"
+                                            Margin="{theme:Thickness Bottom=listeningHistory.summaryCoverGap}"
+                                            BorderBrush="{DynamicResource color.art.border}"
+                                            BorderThickness="{theme:Thickness All=layout.panelBorder}"
+                                            CornerRadius="{DynamicResource radius.art}"
+                                            Effect="{DynamicResource shadow.headerArt}"
+                                            SnapsToDevicePixels="True"
+                                            Visibility="{Binding SummaryCover, Converter={StaticResource NullToCollapsed}}">
+                                        <Image Source="{Binding SummaryCover}" Stretch="UniformToFill" />
+                                    </Border>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="{theme:Token statistics.columnGap}" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Top Artists" Style="{StaticResource SummaryLabel}" />
+                                            <ItemsControl x:Name="SummaryArtistList" ItemsSource="{Binding SummaryArtists}"
+                                                          Style="{StaticResource SummaryList}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Top Tracks" Style="{StaticResource SummaryLabel}" />
+                                            <ItemsControl x:Name="SummaryTrackList" ItemsSource="{Binding SummaryTracks}"
+                                                          Style="{StaticResource SummaryList}" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock Text="Minutes Listened" Style="{StaticResource SummaryLabel}"
+                                               Margin="{theme:Thickness Top=listeningHistory.summaryBlockGap, Bottom=listeningHistory.summaryLabelGap}" />
+                                    <TextBlock x:Name="SummaryMinutes" Text="{Binding SummaryMinutes}"
+                                               Style="{DynamicResource type.statValue}" />
                                 </StackPanel>
                             </HeaderedContentControl>
                         </StackPanel>

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using AudioFool.Core.History;
 using AudioFool.Core.Models;
@@ -31,6 +32,12 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
     public const int TopCount = 10;
     public const int RecentCount = 20;
 
+    /// <summary>How many artists and tracks the SUMMARY card lists.</summary>
+    public const int SummaryCount = 5;
+
+    /// <summary>The SUMMARY cover's decode width: the card is about 330 px wide at 100%, so this stays sharp at 150%.</summary>
+    public const int SummaryCoverWidth = 520;
+
     public const string PhoneDevice = "phone";
 
     private const HistoryPeriod FirstPeriod = HistoryPeriod.YearToDate;
@@ -39,19 +46,25 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
     private readonly IReadOnlyList<Track> _library;
     private readonly IHistorySync? _sync;
     private readonly TimeProvider _clock;
+    private readonly Func<Track, Task<BitmapSource?>>? _loadCover;
     private ListeningMatch _match = ListeningMatch.Empty;
+    private string? _coverKey;
+    private int _coverRequest;
     private IReadOnlyList<Listen> _listens = [];
     private HistoryPeriod _period = FirstPeriod;
     private bool _closed;
 
     /// <param name="library">What the rows are matched against: the ticked folders' songs.</param>
     /// <param name="sync">Null in ThemeLab; the main window's sync otherwise.</param>
-    public ListeningHistoryViewModel(ListenLog log, IReadOnlyList<Track> library, IHistorySync? sync, TimeProvider? clock = null)
+    /// <param name="loadCover">A song's cover, for the SUMMARY card; null shows none.</param>
+    public ListeningHistoryViewModel(ListenLog log, IReadOnlyList<Track> library, IHistorySync? sync, TimeProvider? clock = null,
+        Func<Track, Task<BitmapSource?>>? loadCover = null)
     {
         _log = log;
         _library = library;
         _sync = sync;
         _clock = clock ?? TimeProvider.System;
+        _loadCover = loadCover;
 
         Periods = [.. HistoryPeriods.All.Select(p => new PeriodChoice(this, p, p == FirstPeriod))];
     }
@@ -78,6 +91,26 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
 
     [ObservableProperty]
     private IReadOnlyList<ListeningRow> _recent = [];
+
+    /// <summary>The SUMMARY card's top five artists, by name.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<SummaryLine> _summaryArtists = [];
+
+    /// <summary>The SUMMARY card's top five tracks, by title alone.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<SummaryLine> _summaryTracks = [];
+
+    /// <summary>The period's minutes, as the Minutes tile.</summary>
+    [ObservableProperty]
+    private string _summaryMinutes = "";
+
+    /// <summary>True when the period has a top artist, so the SUMMARY card shows.</summary>
+    [ObservableProperty]
+    private bool _hasSummary;
+
+    /// <summary>A cover of the top artist's, or null (none found, or not loaded yet).</summary>
+    [ObservableProperty]
+    private BitmapSource? _summaryCover;
 
     /// <summary>What the three top sections say when they have no rows.</summary>
     [ObservableProperty]
@@ -150,7 +183,71 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
         TopTracks = TopRows(summary.Songs, e => (ListeningKind.Song, _match.Song(e.Artist ?? "", e.Name)));
         TopEmptyText = EmptyText(_period);
 
-        Recent = [.. ListenStats.Recent(_listens, RecentCount).Select(l => MakeRecentRow(l, now))];
+        SummaryArtists = [.. summary.Artists.Take(SummaryCount).Select((e, i) => new SummaryLine(i + 1, e.Name))];
+        SummaryTracks = [.. summary.Songs.Take(SummaryCount).Select((e, i) => new SummaryLine(i + 1, e.Name))];
+        SummaryMinutes = $"{t.Minutes:N0}";
+        HasSummary = summary.Artists.Count > 0;
+        _ = ShowCoverAsync(CoverCandidates(summary));
+
+        Recent =[.. ListenStats.Recent(_listens, RecentCount).Select(l => MakeRecentRow(l, now))];
+    }
+
+    /// <summary>
+    /// Songs whose cover can stand for the top artist, best first: from their
+    /// most-played albums in the period, then their most-played songs (a
+    /// compilation's album artist differs), then any song of theirs the library holds.
+    /// </summary>
+    private IReadOnlyList<Track> CoverCandidates(HistorySummary summary)
+    {
+        if (summary.Artists.Count == 0)
+            return [];
+
+        var top = summary.Artists[0].Name;
+        var key = ListeningMatch.Key(top);
+        bool Theirs(HistoryEntry e) => ListeningMatch.Key(e.Artist ?? "") == key;
+
+        IEnumerable<Track?> found =
+        [
+            .. summary.Albums.Where(Theirs).Select(e => _match.Album(e.Artist ?? "", e.Name)),
+            .. summary.Songs.Where(Theirs).Select(e => _match.Song(e.Artist ?? "", e.Name)),
+            _match.Artist(top),
+        ];
+        return [.. found.OfType<Track>().DistinctBy(t => t.FilePath, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>The first of the candidates' covers that loads. A later period's request wins.</summary>
+    private async Task ShowCoverAsync(IReadOnlyList<Track> candidates)
+    {
+        var key = candidates.Count > 0 ? candidates[0].FilePath : null;
+        if (key == _coverKey)
+            return;   // the same artist and album: keep what is shown or loading
+
+        _coverKey = key;
+        var request = ++_coverRequest;
+        SummaryCover = null;
+        if (_loadCover is null)
+            return;
+
+        foreach (var track in candidates)
+        {
+            BitmapSource? art;
+            try
+            {
+                art = await _loadCover(track);
+            }
+            catch (Exception)
+            {
+                art = null;   // an unreadable file: try the next
+            }
+
+            if (_closed || request != _coverRequest)
+                return;
+            if (art is not null)
+            {
+                SummaryCover = art;
+                return;
+            }
+        }
     }
 
     public static string EmptyText(HistoryPeriod period) => period switch
@@ -233,6 +330,12 @@ public sealed partial class PeriodChoice(ListeningHistoryViewModel owner, Histor
 }
 
 public enum ListeningKind { Artist, Album, Song }
+
+/// <summary>One numbered line on the SUMMARY card: "1 ERRA".</summary>
+public sealed record SummaryLine(int Rank, string Name)
+{
+    public string AccessibleName => $"{Rank} {Name}";
+}
 
 /// <summary>
 /// One Listening History row: a top-list line with a bar, or a recent play
