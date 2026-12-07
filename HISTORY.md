@@ -5235,6 +5235,35 @@ longer opens taller than its cards (a second fit once on screen).
   the old build changed nothing above the status bar. 1,303 tests. Installed with
   `tools\ship.ps1`; not yet seen by the user.
 
+### 2026-12-07: session 88, the mini player
+
+- **The mini player** (the user's request, with a screenshot of a small dark strip:
+  "similar to this picture, but please include the Album name below the Artist. CTRL+U";
+  committed `62384c3`). Ctrl+U or the logo menu's Mini Player hides the main window and
+  shows a 340 px always-on-top window: cover, title, artist (the seekbar's colour),
+  album, flat Previous/Play/Next, and a thin progress line that seeks on a click. Ctrl+U
+  again, a double-click or closing it brings the main window back; a second start of
+  AudioFool does too. Spec §6.11; design/progress.md, *The mini player*.
+- **The user's calls:** the plan approved as offered (Ctrl+U swaps the windows, always on
+  top, the cover's colour as on the bar, follows a theme switch, a menu row and a
+  Keyboard Shortcuts row); then **it opens in the main display's bottom-right corner
+  every time**, not where it was last dragged (offered both). **Offered, not picked:**
+  removing the shadow Windows draws round it (a frameless window has none, but the
+  rounded corners might go with it), and the cover's own small shadow: both stay.
+- **Choices of mine the spec didn't settle:** 52 px cover; no hover colour on the icons;
+  no handle or times on the progress line; only the playback shortcuts work inside it.
+- **Found in checking:** WPF-UI's window style gave it a 460 × 320 minimum (an empty
+  panel under the line); `MinWidth`/`MinHeight` 0 on the window fixed it. Its first
+  sizes aren't its own, so it is put back on the corner each time its height settles,
+  until dragged.
+- **Verified:** 1,306 tests (3 new, `MiniPlayerPlacement`). ThemeLab `--window
+  miniplayer` (new; the window shown cloaked through `MainWindow.ShowMiniPlayerWindow`
+  and `ShowMainAgain`, which only ThemeLab replaces) ALL OK in Light and Dark: Ctrl+U in
+  and out, 340 × 96 placed 16 px in from the work area's corner, text, colours with and
+  without a cover and after a switch, a long title trimmed. `--shortcuts 1` all OK; 0
+  unpainted pixels. Installed with `tools\ship.ps1`; **not yet seen by the user** in the
+  real app.
+
 ## Reference notes retired from the handoff
 
 

@@ -1,6 +1,6 @@
 # AudioFool — session handoff
 
-Updated 2026-12-07 (session 87: Listening History's SUMMARY card, the status bar centred). Read this alongside
+Updated 2026-12-07 (session 88: the mini player). Read this alongside
 `README.md`: the README covers *how the app works*, this covers *where things stand and
 what is open*. How-to and reference notes are in `docs/` (index at the end); read a file
 only when its line says so. What each past session changed, and why, is in
@@ -52,7 +52,7 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
 
 ## State at handoff
 
-- **1,303 tests** pass. **Last release: v0.13.0** (2026-12-03, tag on `7e54514`):
+- **1,306 tests** pass. **Last release: v0.13.0** (2026-12-03, tag on `7e54514`):
   Listening History on its own record, History Sync, Lyrics, cover zoom, Last.fm removed.
   The update check's download, install and restart can be tried for real from v0.12.0.
 - **In-app update on the home PC** failed for v0.13.0 ("Access to the path is denied"):
@@ -71,10 +71,10 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
 - The full notes of sessions 66–77 are in `HISTORY.md`; the handoff's old session list
   is there too, under *Retired from HANDOFF.md, 2026-11-11*.
 
-**Sessions 86–87** (built, installed, committed; **not yet seen by the user**; to try:
+**Sessions 86–88** (built, installed, committed; **not yet seen by the user**; to try:
 step 2; `HISTORY.md`): Statistics in three columns; Listening History in four columns
 with a SUMMARY card; a Keyboard Shortcuts window; a bigger logo click area; the status
-bar's buttons centred (`badb7c4`).
+bar's buttons centred (`badb7c4`); the mini player, Ctrl+U (`62384c3`).
 
 **Released in v0.13.0 and installed:** session 85, Listening History (`1ad26d4`,
 **confirmed by the user**); session 84, Lyrics, and 83, the cover viewer's zoom; session 82,
@@ -128,6 +128,7 @@ about step 1 (ask; don't re-explain), then step 2, then step 3, then which of 4 
    on a song with many comments; the closest results offered for a soundtrack or
    instrumental. A design note from the user means the usual plan-then-approve loop.
 2. **Ask the user to try what was checked off-screen only:**
+   - **Session 88:** Ctrl+U: the corner, a drag, a click on the line, a double-click back.
    - **Session 87:** the status bar's buttons and text centred in the strip under the
      playback bar; Listening History's SUMMARY card (the top artist's cover from the
      drive, the period switch).
