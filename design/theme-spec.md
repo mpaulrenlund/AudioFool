@@ -30,8 +30,8 @@ From top to bottom:
 |---|---|---|
 | Title bar | 48 px | Window background color, no border |
 | Panels row | fills remaining space | 0 px top margin, 12 px left/right margin, 6 px bottom margin |
-| Playback bar | 104 px | 12 px left/right margin, 8 px bottom margin |
-| Status bar | 36 px | 12 px left/right padding |
+| Playback bar | 104 px | 12 px left/right margin, 0 px bottom margin |
+| Status bar | 44 px | 12 px left/right padding; its buttons sit centred, 9 px from the playback bar and 9 px from the window's bottom |
 
 Panels row, left to right (outer widths include the 1 px border):
 
@@ -335,7 +335,7 @@ Nothing else changes: Repeat and Shuffle, the title and the two grey lines, the 
 - **Fitted to the theme**: the same hue, at a lightness within `playbackBar.coverAccent.lightnessRange` (0.15 of OKLab's 0 to 1) of the theme colour it stands in for, on the side away from the background: that or darker in PS1 Light, that or lighter in PS2 Dark. So it is never harder to see than the colour the theme was designed with: a navy cover doesn't vanish on Dark, nor a yellow one on Light (it gives a dark gold there). Every element, the artist's name included since 2026-11-12, is fitted to `accent.playback`, so the name is exactly the seekbar's colour. Made lighter, the colour keeps its saturation (a burgundy cover gives a bright red on Dark, not a greyish pink); made darker, its chroma.
 - **When it changes**: with the cover, once the new one is read; until then the last cover's picture and colour both stay, so songs of one album don't flash the theme's colour between them. A theme switch fits it to the new theme at once. No animation and no setting.
 
-### 6.8 Status bar (36 px)
+### 6.8 Status bar (44 px)
 
 Background `window.bg`, 12 px horizontal padding, 12 px text in `text.status`.
 
