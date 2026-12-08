@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
+using AudioFool.Core.Art;
 using AudioFool.Core.Models;
 
 namespace AudioFool.ViewModels;
@@ -34,7 +35,7 @@ public partial class MainViewModel
             return;
         }
 
-        var window = new TagEditWindow(new TagEditViewModel(track), owner) { FollowsSelection = true };
+        var window = new TagEditWindow(NewTrackEditorModel(track), owner) { FollowsSelection = true };
         window.SaveRequested += (_, _) => _ = SaveTrackEditorAsync();
         window.Closed += (_, _) =>
         {
@@ -53,8 +54,12 @@ public partial class MainViewModel
             return;
 
         _trackEditorTrack = track;
-        _trackEditor.SetViewModel(new TagEditViewModel(track));
+        _trackEditor.SetViewModel(NewTrackEditorModel(track));
     }
+
+    /// <summary>The song window's model, with the cover services the album window's has.</summary>
+    private TagEditViewModel NewTrackEditorModel(Track track) =>
+        new(track, _artService, new OnlineArtSearch(_settings.FanartTvApiKey));
 
     /// <summary>Checks the window against the table once a selection or rebuild settles.</summary>
     private void QueueTrackEditorSync()
@@ -122,7 +127,7 @@ public partial class MainViewModel
             }
 
             if (choice == UnsavedChoice.Save)
-                await ApplyTrackEditAsync(shown, vm.BuildTrackEdit());
+                await ApplyTrackEditAsync(shown, vm.BuildTrackEdit(), vm.PickedArtPayload());
 
             if (_trackEditor is not null)
                 LoadTrackEditor(LibraryCopyOf(target));
@@ -144,7 +149,7 @@ public partial class MainViewModel
         window.IsEnabled = false;
         try
         {
-            await ApplyTrackEditAsync(shown, window.ViewModel.BuildTrackEdit());
+            await ApplyTrackEditAsync(shown, window.ViewModel.BuildTrackEdit(), window.ViewModel.PickedArtPayload());
             if (_trackEditor is not null)
                 LoadTrackEditor(LibraryCopyOf(shown));
         }

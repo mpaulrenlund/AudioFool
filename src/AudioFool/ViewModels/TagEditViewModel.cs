@@ -14,11 +14,11 @@ namespace AudioFool.ViewModels;
 /// in the grid. One class rather than three: the modes share every field except which ones are shown
 /// (<see cref="IsAlbumMode"/> drives that in the XAML) and how Save builds its edit.
 /// <para>
-/// Art only appears in album mode - Title and Track # are the "per-track" fields
-/// and everything else can be set album-wide; art is
-/// squarely a shared-album concept (it always replaces every track's embedded
-/// picture plus the folder cover), so putting a picker on the single-track dialog
-/// would silently change the whole album from what looks like a single-row edit.
+/// Art appears in the album and single-track dialogs, not for a grid selection.
+/// The album dialog's cover replaces every track's embedded picture plus the
+/// folder cover; the single-track dialog's replaces that one file's picture and
+/// nothing else, for albums whose songs carry covers of their own (the user's
+/// request, 2026-12-08; until then only the album dialog had art).
 /// </para>
 /// </summary>
 public sealed partial class TagEditViewModel : ObservableObject
@@ -36,8 +36,19 @@ public sealed partial class TagEditViewModel : ObservableObject
     /// </summary>
     public bool IsSelectionMode { get; }
 
-    /// <summary>Art belongs to the whole album, so only the album dialog offers it.</summary>
-    public bool ShowsArt => IsAlbumMode && !IsSelectionMode;
+    /// <summary>The cover block: the album dialog and the single-track dialog, not a grid selection.</summary>
+    public bool ShowsArt => !IsSelectionMode;
+
+    /// <summary>
+    /// "Save Embedded Art" writes the folder's cover.jpg, which belongs to the
+    /// album, so only the album dialog has it.
+    /// </summary>
+    public bool ShowsSaveEmbeddedArt => IsAlbumMode && !IsSelectionMode;
+
+    /// <summary>The line under the cover buttons: what a new cover reaches.</summary>
+    public string ArtNote => IsAlbumMode
+        ? "Replacing the cover updates every track in this album,\nplus its folder cover file."
+        : "Replacing the cover changes only this song. The album's other\nsongs and its folder cover file stay as they are.";
 
     /// <summary>Where "Choose Image…" should open, so it starts at the album's own folder.</summary>
     private readonly string? _artStartDirectory;
@@ -146,7 +157,7 @@ public sealed partial class TagEditViewModel : ObservableObject
     /// </summary>
     private ArtPayload? _pickedArt;
 
-    /// <summary>Album mode: the online cover search behind "Search Internet".</summary>
+    /// <summary>The album and song dialogs: the online cover search behind "Search Internet".</summary>
     public OnlineArtSearch ArtSearch { get; } = new(fanartApiKey: null);
 
     /// <summary>
@@ -164,10 +175,15 @@ public sealed partial class TagEditViewModel : ObservableObject
     [ObservableProperty]
     private bool _canSave = true;
 
-    /// <summary>Single-track edit: every field pre-filled from the track's current tags.</summary>
-    public TagEditViewModel(Track track)
+    /// <summary>
+    /// Single-track edit: every field pre-filled from the track's current tags,
+    /// and the song's own cover (else its folder's) shown above them.
+    /// </summary>
+    public TagEditViewModel(Track track, AlbumArtService? artService = null, OnlineArtSearch? artSearch = null)
     {
         IsAlbumMode = false;
+        ArtSearch = artSearch ?? new OnlineArtSearch(fanartApiKey: null);
+        _artStartDirectory = Path.GetDirectoryName(track.FilePath);
         WindowTitle = $"Edit Track Tags · {track.DisplayTitle}";
 
         Title = track.Title;
@@ -204,6 +220,8 @@ public sealed partial class TagEditViewModel : ObservableObject
         _initial[nameof(AlbumTitle)] = AlbumTitle;
         _initial[nameof(Year)] = Year;
         _initial[nameof(TrackNumber)] = TrackNumber;
+
+        _ = LoadTrackPreviewAsync(track, artService ?? new AlbumArtService());
     }
 
     /// <summary>
@@ -521,6 +539,26 @@ public sealed partial class TagEditViewModel : ObservableObject
             ShowArtInfo(info, source);
     }
 
+    /// <summary>The song's cover, as the playback bar shows it: its own, else its folder's file.</summary>
+    private async Task LoadTrackPreviewAsync(Track track, AlbumArtService artService)
+    {
+        var infoTask = Task.Run(() => ReadCurrentArtInfo(track));
+        ArtPreview = await artService.GetTrackArtAsync(track, decodeWidth: 200);
+
+        var (info, source) = await infoTask;
+        if (_pickedArt is null)
+            ShowArtInfo(info, source);
+    }
+
+    /// <summary>The same cover the track preview shows: embedded in the file, else the folder file.</summary>
+    private static (ImageInfo? Info, string? Source) ReadCurrentArtInfo(Track track)
+    {
+        if (TagReader.ReadEmbeddedArt(track.FilePath) is { } embedded)
+            return (ImageInfo.Read(embedded), "Embedded");
+
+        return ReadFolderArtInfo(track.FolderArtPath);
+    }
+
     /// <summary>
     /// The same cover the preview shows, found the way <see cref="AlbumArtService"/>
     /// finds it: embedded in one of the first five tracks, else the folder file.
@@ -533,7 +571,11 @@ public sealed partial class TagEditViewModel : ObservableObject
                 return (ImageInfo.Read(embedded), "Embedded");
         }
 
-        var folderArt = album.FolderArtPath;
+        return ReadFolderArtInfo(album.FolderArtPath);
+    }
+
+    private static (ImageInfo? Info, string? Source) ReadFolderArtInfo(string? folderArt)
+    {
         if (string.IsNullOrEmpty(folderArt))
             return (null, null);
 
@@ -627,7 +669,7 @@ public sealed partial class TagEditViewModel : ObservableObject
         }
     }
 
-    private bool CanSaveEmbeddedArt() => ShowsArt && !IsExtractingArt && ReadProblem.Length == 0;
+    private bool CanSaveEmbeddedArt() => ShowsSaveEmbeddedArt && !IsExtractingArt && ReadProblem.Length == 0;
 
     [RelayCommand]
     private void ChooseImage()

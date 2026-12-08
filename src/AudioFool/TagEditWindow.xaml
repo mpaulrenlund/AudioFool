@@ -59,8 +59,8 @@
                      ShowMinimize="False" />
 
         <StackPanel Grid.Row="1">
-            <!-- Cover art - the album dialog only, not a track or a selection. Replacing -->
-            <!-- it always applies to every track in the album plus the folder cover file. -->
+            <!-- Cover art: the album and song dialogs, not a selection. The album's -->
+            <!-- applies to every track plus the folder cover file; a song's to that file only. -->
             <StackPanel Margin="{theme:Thickness X=dialog.paddingX, Top=dialog.paddingTop}"
                         Visibility="{Binding ShowsArt, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel Orientation="Horizontal">
@@ -106,12 +106,14 @@
                                         Click="SearchInternet_Click" />
                             </StackPanel>
                             <!-- Acts at once, not on Save: the cover.jpg is written when it is pressed. -->
+                            <!-- The album dialog only: the folder's cover belongs to the album. -->
                             <Button x:Name="SaveEmbeddedArtButton" Content="Save Embedded Art"
                                     Style="{StaticResource theme.dialogButton}"
                                     HorizontalAlignment="Left"
                                     Margin="{theme:Thickness Top=dialog.fieldGap}"
-                                    Command="{Binding SaveEmbeddedArtCommand}" />
-                            <TextBlock Text="Replacing the cover updates every track in this album,&#10;plus its folder cover file."
+                                    Command="{Binding SaveEmbeddedArtCommand}"
+                                    Visibility="{Binding ShowsSaveEmbeddedArt, Converter={StaticResource BoolToVisibility}}" />
+                            <TextBlock x:Name="ArtNoteText" Text="{Binding ArtNote}"
                                        Style="{DynamicResource type.albumMeta}" TextTrimming="None" TextWrapping="Wrap"
                                        Margin="{theme:Thickness Top=dialog.fieldGap}" />
                         </StackPanel>

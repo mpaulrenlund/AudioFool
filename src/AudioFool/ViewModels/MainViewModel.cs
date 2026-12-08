@@ -2158,7 +2158,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             SelectedAlbum = targetAlbum;
     }
 
-    private async Task ApplyTrackEditAsync(Track track, TrackTagEdit edit)
+    /// <param name="art">
+    /// A new cover for this one file, from the song window: it becomes the file's
+    /// only picture. The folder's cover file and the album's other songs are left
+    /// as they are (2026-12-08).
+    /// </param>
+    private async Task ApplyTrackEditAsync(Track track, TrackTagEdit edit, ArtPayload? art = null)
     {
         // The song window may have been open across a grid edit or a rescan; the
         // library's copy carries anything (the folder art path) the edit doesn't set.
@@ -2167,12 +2172,31 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         StatusText = "Saving tags…";
 
         var result = await Task.Run(() =>
-            TagWriter.WriteTrackTags(track, edit, art: null, folderArtPath: track.FolderArtPath, _engine));
+        {
+            var written = TagWriter.WriteTrackTags(track, edit, art, folderArtPath: track.FolderArtPath, _engine);
+
+            // As the album save: recorded, so the Extra covers row needn't read it again.
+            if (art is not null && written.Success && CoverCleaner.Survey(track.FilePath) is { } finding)
+            {
+                CoverResults.Set(written.UpdatedTrack!, finding);
+                CoverResults.Save(CoverCachePath);
+            }
+
+            return written;
+        });
 
         if (!result.Success)
         {
             ReportProblem($"Couldn't save tags for {Path.GetFileName(track.FilePath)}: {result.ErrorMessage}");
             return;
+        }
+
+        // Its album's pictures too: the album's own is read from its first tracks.
+        if (art is not null)
+        {
+            foreach (var album in _library.Artists.SelectMany(a => a.Albums)
+                         .Where(a => a.Tracks.Any(t => SamePath(t.FilePath, track.FilePath))))
+                InvalidateAlbumArt(album);
         }
 
         ReplaceTracksInLibrary(new Dictionary<string, Track>(StringComparer.OrdinalIgnoreCase)
@@ -2181,6 +2205,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         });
 
         StatusText = WithFilterProgress($"Saved tags for {result.UpdatedTrack!.DisplayTitle}.");
+        if (result.CoverWarning is { } warning)
+            StatusText += $"  It kept an older cover copy, left as saved ({warning}).";
         await PersistLibraryAsync();
     }
 

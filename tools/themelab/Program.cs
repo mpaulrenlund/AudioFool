@@ -424,7 +424,7 @@ internal static partial class Program
         {
             return RunRecent(main, vm, outPath, w, h, scale);
         }
-        else if (which is "multiedit" or "albumeditor" or "trackeditor")
+        else if (which is "multiedit" or "albumeditor" or "trackeditor" or "trackart")
         {
             LoadMultiLibrary(vm);
         }
@@ -1910,7 +1910,7 @@ internal static partial class Program
                 Arg(args, "--file") ?? throw new ArgumentException("--window themeswitch needs --file <audio file>"),
                 Arg(args, "--artfile"), outPath, w, h, scale);
 
-        if (which is "edit" or "queue" or "clicks" or "nowplayingart" or "multiedit" or "albumeditor" or "trackeditor" or "covers" or "pngconvert" or "safesave" or "albumkeep" or "folderart" or "findreplace")
+        if (which is "edit" or "queue" or "clicks" or "nowplayingart" or "multiedit" or "albumeditor" or "trackeditor" or "trackart" or "covers" or "pngconvert" or "safesave" or "albumkeep" or "folderart" or "findreplace")
         {
             // Each save persists the library, and LibraryCache.CachePath is the
             // real library.json - so it is put back byte for byte afterwards.
@@ -1935,6 +1935,8 @@ internal static partial class Program
                     RunCovers(main, vm);
                 else if (which == "trackeditor")
                     RunTrackEditor(main, vm);
+                else if (which == "trackart")
+                    RunTrackArt(main, vm);
                 else if (which == "albumeditor")
                     RunAlbumEditor(main, vm, outPath, scale);
                 else if (which == "multiedit")
@@ -5928,6 +5930,207 @@ internal static partial class Program
         Log($"unused answers: {answers.Count}");
         foreach (var file in Directory.EnumerateFiles(_scratchDir!).Order())
             Log($"  {Path.GetFileName(file)}: {File(Path.GetFileName(file))}");
+    }
+
+    /// <summary>
+    /// --window trackart: a cover for one song through the song tag window and the
+    /// app's own save, on the scratch library (2026-12-08). The folder has a green
+    /// cover.jpg and One a blue embedded cover; Two plays (restored, silent). Two
+    /// gets red with the window's Save, Three yellow through the "save before
+    /// moving on" question, One yellow too. Checks: the window's cover block (no
+    /// Save Embedded Art, the song note, the source line), each file's picture, the
+    /// other songs' and the folder file's bytes untouched, no new files, the
+    /// playback bar's picture and the album's picture following. "ALL OK".
+    /// </summary>
+    private static void RunTrackArt(MainWindow main, MainViewModel vm)
+    {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var grid = (System.Windows.Controls.DataGrid)main.FindName("TrackGrid");
+        var failures = 0;
+        void Check(string what, bool ok, string detail = "")
+        {
+            if (!ok) failures++;
+            Console.WriteLine($"  {(ok ? "ok  " : "FAIL")} {what}{(detail.Length > 0 ? $"  ({detail})" : "")}");
+        }
+
+        MainViewModel.ShowAlbumEditorWindow = w =>
+        {
+            w.ShowActivated = false;
+            w.ShowInTaskbar = false;
+            w.Loaded += (_, _) => { w.Left = -20000; w.Top = -20000; };
+            w.Show();
+        };
+        var answers = new Queue<UnsavedChoice>();
+        MainViewModel.AskSaveChanges = (_, _, message) =>
+        {
+            var answer = answers.Dequeue();
+            Console.WriteLine($"  asked: '{message}' -> {answer}");
+            return answer;
+        };
+
+        static byte[] Jpeg(uint bgr)
+        {
+            var bmp = new System.Windows.Media.Imaging.WriteableBitmap(300, 300, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null);
+            bmp.WritePixels(new Int32Rect(0, 0, 300, 300), Enumerable.Repeat(unchecked((int)bgr), 300 * 300).ToArray(), 300 * 4, 0);
+            var encoder = new System.Windows.Media.Imaging.JpegBitmapEncoder { QualityLevel = 95 };
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+            using var stream = new MemoryStream();
+            encoder.Save(stream);
+            return stream.ToArray();
+        }
+        static string Colour(System.Windows.Media.Imaging.BitmapSource? art)
+        {
+            if (art is null) return "none";
+            var px = new byte[4];
+            new System.Windows.Media.Imaging.FormatConvertedBitmap(art, System.Windows.Media.PixelFormats.Bgr32, null, 0)
+                .CopyPixels(new Int32Rect(art.PixelWidth / 2, art.PixelHeight / 2, 1, 1), px, 4, 0);
+            var (r, g, b) = (px[2], px[1], px[0]);
+            return r > 180 && g < 80 && b < 80 ? "red"
+                : r > 180 && g > 180 && b < 80 ? "yellow"
+                : r < 80 && g > 150 && b < 80 ? "green"
+                : r < 80 && g < 80 && b > 180 ? "blue"
+                : $"R{r} G{g} B{b}";
+        }
+        static string FileColour(string path) =>
+            AudioFool.Core.Library.TagReader.ReadEmbeddedArt(path) is { } bytes
+                ? Colour(ArtSearchViewModel.Decode(bytes, 50)) : "none";
+        static string Hash(string path) =>
+            AudioFool.Core.Library.TagReader.ReadEmbeddedArt(path) is { } bytes
+                ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..12] : "none";
+        static string FileHash(string path) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)));
+
+        var red = Jpeg(0xFFE02020);
+        var yellow = Jpeg(0xFFE0E020);
+        string At(string name) => Path.Combine(_scratchDir!, name);
+
+        // The folder's green cover.jpg and One's blue picture, then the library read again.
+        var coverPath = At("cover.jpg");
+        File.WriteAllBytes(coverPath, Jpeg(0xFF20C020));
+        var one = AudioFool.Core.Library.TagReader.Read(At("01 One.flac"));
+        AudioFool.Core.Library.TagWriter.WriteTrackTags(one,
+            new AudioFool.Core.Library.TrackTagEdit(one.Title, one.Artist, one.AlbumArtist, one.Album, one.Year, 1, 6, 1, 1),
+            new AudioFool.Core.Library.ArtPayload(Jpeg(0xFF2020E0), "image/jpeg"), coverPath);
+        var reread = Directory.EnumerateFiles(_scratchDir!).Where(f => !f.EndsWith(".jpg"))
+            .Select(AudioFool.Core.Library.TagReader.Read).ToList();
+        typeof(MainViewModel).GetMethod("ApplyLibrary", flags)!
+            .Invoke(vm, [AudioFool.Core.Library.LibraryScanner.Build(reread), false]);
+
+        TagEditWindow? Editor() => (TagEditWindow?)typeof(MainViewModel).GetField("_trackEditor", flags)!.GetValue(vm);
+        void Wait(int ms = 600)
+        {
+            Settle(ms);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (vm.StatusText.StartsWith("Saving") && clock.ElapsedMilliseconds < 5000)
+                Settle(50);
+            Settle(400);
+        }
+        void Select(string title)
+        {
+            grid.SelectedItems.Clear();
+            grid.SelectedItem = vm.Tracks.First(t => t.Title == title);
+            Wait();
+        }
+        void Save()
+        {
+            typeof(TagEditWindow).GetMethod("Save_Click", flags)!.Invoke(Editor(), [null, new RoutedEventArgs()]);
+            Wait(1200);
+        }
+        var artService = (AudioFool.Services.AlbumArtService)typeof(MainViewModel).GetField("_artService", flags)!.GetValue(vm)!;
+        string AlbumArt()
+        {
+            var album = vm.Albums.First(a => a.Album.Title == "Lab Album").Album;
+            var task = artService.GetAlbumArtAsync(album, 200);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (!task.IsCompleted && clock.ElapsedMilliseconds < 5000) Settle(50);
+            return Colour(task.Result);
+        }
+        static int PictureCount(string path) => AudioFool.Core.Library.TagPadding.Read(path)?.Pictures ?? -1;
+
+        Settle(300);
+        vm.SelectedArtist = vm.Artists.First(a => a.Name == "Lab Band");
+        vm.SelectedAlbum = vm.Albums.First(a => a.Title == "Lab Album");
+        Wait();
+
+        var others = new[] { "01 One.flac", "03 Three.flac", "04 Four.mp3", "05 Five.flac", "06 Six.mp3", "07 Seven.flac" };
+        var before = others.ToDictionary(f => f, f => Hash(At(f)));
+        var coverBefore = FileHash(coverPath);
+        var filesBefore = string.Join("|", Directory.EnumerateFiles(_scratchDir!).Select(Path.GetFileName).Order());
+
+        var two = vm.Tracks.First(t => t.Title == "Two");
+        typeof(MainViewModel).GetMethod("ShowRestoredTrack", flags)!.Invoke(vm, [two, null]);
+        Wait();
+        Console.WriteLine("before");
+        Check("playback bar shows the folder's green for Two", Colour(vm.NowPlayingArt) == "green", Colour(vm.NowPlayingArt));
+        var albumBefore = AlbumArt();
+        Check("album picture is One's blue", albumBefore == "blue", albumBefore);
+
+        Select("Two");
+        vm.EditTrackTagsCommand.Execute(two);
+        Wait();
+        var e = Editor()!;
+        var vmE = e.ViewModel;
+        var note = ((System.Windows.Controls.TextBlock)e.FindName("ArtNoteText")).Text;
+        Console.WriteLine("1. song window on Two");
+        Check("cover block shown", vmE.ShowsArt);
+        Check("Save Embedded Art hidden", ((FrameworkElement)e.FindName("SaveEmbeddedArtButton")).Visibility == Visibility.Collapsed);
+        Check("song note", note.StartsWith("Replacing the cover changes only this song"), note.Replace("\n", " / "));
+        Check("preview is the folder's green", Colour(vmE.ArtPreview) == "green", Colour(vmE.ArtPreview));
+        Check("source line names cover.jpg", vmE.ArtSourceText == "cover.jpg", $"{vmE.ArtSizeText} · {vmE.ArtFormatText} · {vmE.ArtSourceText}");
+        Check("no changes yet", !vmE.HasChanges);
+
+        vmE.UseDownloadedArt(red);
+        Check("red picked: changes, Unsaved", vmE.HasChanges && vmE.ArtSourceText == "Unsaved", vmE.ArtSourceText ?? "");
+        Save();
+        Console.WriteLine($"2. saved  status '{vm.StatusText}'");
+        Check("Two's file is red", FileColour(At("02 Two.flac")) == "red", FileColour(At("02 Two.flac")));
+        Check("Two has one picture", PictureCount(At("02 Two.flac")) == 1, PictureCount(At("02 Two.flac")).ToString());
+        Check("other songs' pictures untouched", others.All(f => Hash(At(f)) == before[f]));
+        Check("cover.jpg untouched", FileHash(coverPath) == coverBefore);
+        Check("no files added or gone", string.Join("|", Directory.EnumerateFiles(_scratchDir!).Select(Path.GetFileName).Order()) == filesBefore);
+        Check("playback bar shows red", Colour(vm.NowPlayingArt) == "red", Colour(vm.NowPlayingArt));
+        var albumAfterTwo = AlbumArt();
+        Check("album picture still One's blue", albumAfterTwo == "blue", albumAfterTwo);
+        vmE = Editor()!.ViewModel;
+        Check("window shows the saved cover, Embedded, no changes",
+            Colour(vmE.ArtPreview) == "red" && vmE.ArtSourceText == "Embedded" && !vmE.HasChanges,
+            $"{Colour(vmE.ArtPreview)} · {vmE.ArtSizeText} · {vmE.ArtFormatText} · {vmE.ArtSourceText}");
+
+        // Three and Four are filed under their own artists (feat. Guest, & Friend).
+        void Show(string artist)
+        {
+            vm.SelectedArtist = vm.Artists.First(a => a.Name == artist);
+            vm.SelectedAlbum = vm.Albums.First(a => a.Title == "Lab Album");
+            Wait();
+        }
+        Show("Lab Band feat. Guest");
+        Select("Three");
+        Editor()!.ViewModel.UseDownloadedArt(yellow);
+        answers.Enqueue(UnsavedChoice.Save);
+        Show("Lab Band & Friend");
+        Select("Four");
+        Console.WriteLine("3. yellow picked on Three, Four clicked, Save");
+        Check("Three's file is yellow", FileColour(At("03 Three.flac")) == "yellow", FileColour(At("03 Three.flac")));
+        Check("window moved to Four, showing the folder's green",
+            Editor()!.ViewModel.Title == "Four" && Colour(Editor()!.ViewModel.ArtPreview) == "green",
+            $"{Editor()!.ViewModel.Title} {Colour(Editor()!.ViewModel.ArtPreview)}");
+        Check("Four untouched", Hash(At("04 Four.mp3")) == before["04 Four.mp3"]);
+
+        Show("Lab Band");
+        Select("One");
+        Editor()!.ViewModel.UseDownloadedArt(yellow);
+        Save();
+        Console.WriteLine("4. yellow saved on One");
+        Check("One's file is yellow", FileColour(At("01 One.flac")) == "yellow", FileColour(At("01 One.flac")));
+        var albumAfterOne = AlbumArt();
+        Check("album picture follows One: yellow", albumAfterOne == "yellow", albumAfterOne);
+        Check("cover.jpg still untouched", FileHash(coverPath) == coverBefore);
+        Check("Five, Six, Seven untouched", new[] { "05 Five.flac", "06 Six.mp3", "07 Seven.flac" }.All(f => Hash(At(f)) == before[f]));
+        Check("no question left", answers.Count == 0);
+
+        typeof(TagEditWindow).GetMethod("Cancel_Click", flags)!.Invoke(Editor(), [null, new RoutedEventArgs()]);
+        Wait();
+        Console.WriteLine(failures == 0 ? "trackart: ALL OK" : $"trackart: {failures} FAILED");
     }
 
     /// <summary>
