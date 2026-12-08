@@ -52,12 +52,16 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
 
 ## State at handoff
 
-- **1,306 tests** pass. **Last release: v0.14.0** (2026-12-08, tag on `6db23ad`):
+- **1,307 tests** pass. **Last release: v0.14.1** (2026-12-08, tag on `563ce68`): the
+  in-app update's fix (every assembly loaded before the swap). v0.14.0 (`6db23ad`) had
   the mini player, cover art for a single song, Keyboard Shortcuts window, Listening
   History's and Statistics' new columns (sessions 86–89).
 - **In-app update on the home PC** failed for v0.13.0 ("Access to the path is denied"):
   its copy ran from a folder AudioFool couldn't rename files in. The user moved it to
-  `%LOCALAPPDATA%\Programs\AudioFool`; Refresh is to be tried again there for v0.14.0.
+  `%LOCALAPPDATA%\Programs\AudioFool`. Its v0.14.0 update then swapped the files but
+  threw FileNotFoundException (ManagedBass.Mix) in Stop: fixed in v0.14.1 (`HISTORY.md`,
+  2026-12-08). The update to v0.14.1 still runs v0.14.0's updater (play a song first);
+  the fix is first tried for real on the update after it.
   A pre-check naming the folder was offered and turned down for now (`HISTORY.md`,
   2026-12-03).
 - **Flaky tests:** the "allocates nothing" tests (`VisualizerFeedTests.A_frame_allocates_nothing`,

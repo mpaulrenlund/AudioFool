@@ -5287,6 +5287,27 @@ longer opens taller than its cards (a second fit once on screen).
   Version commit `6db23ad` (the tag's), 60.9 MB zip, 19 files, the same list as v0.13.0.
   1,306 tests passed. Installed over the installed copy (hashes identical).
 
+### 2026-12-08: the in-app update's ManagedBass.Mix error; v0.14.1 released
+
+- **The home PC's v0.13.0 → v0.14.0 update** (the user's screenshot): after Install,
+  "AudioFool hit an unexpected error", `FileNotFoundException` for `ManagedBass.Mix`
+  from `AudioEngine.Stop` in `InstallUpdateAsync`. The swap had finished; closing and
+  reopening runs v0.14.0.
+- **Cause:** the published app is one self-contained, compressed file, and each assembly
+  (the framework's too) is read from AudioFool.exe by name the first time it's needed.
+  After the swap that name is the new release's exe, so an assembly not read yet can't
+  load. Nothing had been played, so ManagedBass.Mix hadn't been. A single-file probe
+  with the same publish flags (scratchpad `swapprobe`) failed the same way, including for
+  framework assemblies; loading only the first one early didn't bring its own references.
+- **Fix** (`d08a2c5`): `UpdateInstaller.LoadEverything` walks the app's references
+  and loads them all before `Swap` (the probe: 58 assemblies, under 0.1 s, then passed);
+  the engine is stopped before the swap. Limit: an assembly loaded only by name at run
+  time (reflection, BAML, satellite resources) isn't covered. 1,307 tests (one new).
+- **Released v0.14.1** at the user's request (version and notes OK'd as drafted). Version
+  commit `563ce68` (the tag's), 60.9 MB zip, 19 files, the same list. Installed (hashes
+  identical). Updating to it still runs v0.14.0's updater: the notes say to play a song
+  first, and to reopen AudioFool if the error shows anyway.
+
 ## Reference notes retired from the handoff
 
 
