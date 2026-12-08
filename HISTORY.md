@@ -5264,6 +5264,29 @@ longer opens taller than its cards (a second fit once on screen).
   unpainted pixels. Installed with `tools\ship.ps1`; **not yet seen by the user** in the
   real app.
 
+### 2026-12-08: session 89, the seekbar waveform taller; cover art for a single song
+
+- **The seekbar waveform** as tall as Play/Pause, 28 → 60 px (`6366f4b`).
+- **Cover art in the song's Edit Tags window** (the user's request: an album whose songs
+  have different covers; plan approved as offered; `367b3ec`). The single-song window has
+  the album window's cover block (preview, Choose Image…, Search Internet…). Save writes
+  the picture into that file only, as its only picture; the folder's cover file and the
+  album's other songs stay as they are. Save Embedded Art stays album-only. The cached
+  pictures are dropped, so the playback bar and the album picture follow.
+  design/progress.md, *The song tag window has the cover block too*.
+- **Verified:** 1,306 tests; ThemeLab `--window trackart` (new) ALL OK; the song window in
+  Light and Dark on a real track; the album and selection windows unchanged to the pixel.
+  **Not yet tried by the user** in the real app.
+
+### 2026-12-08: v0.14.0 released
+
+- **Released v0.14.0** at the user's request (version and notes OK'd as drafted): the mini
+  player, cover art for a single song, a Keyboard Shortcuts window, Listening History's
+  four columns and SUMMARY card, Statistics in three columns, the taller waveform, the
+  status bar centred, the logo's bigger click area and its menu fix (sessions 86–89).
+  Version commit `6db23ad` (the tag's), 60.9 MB zip, 19 files, the same list as v0.13.0.
+  1,306 tests passed. Installed over the installed copy (hashes identical).
+
 ## Reference notes retired from the handoff
 
 

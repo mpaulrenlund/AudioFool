@@ -52,12 +52,12 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
 
 ## State at handoff
 
-- **1,306 tests** pass. **Last release: v0.13.0** (2026-12-03, tag on `7e54514`):
-  Listening History on its own record, History Sync, Lyrics, cover zoom, Last.fm removed.
-  The update check's download, install and restart can be tried for real from v0.12.0.
+- **1,306 tests** pass. **Last release: v0.14.0** (2026-12-08, tag on `6db23ad`):
+  the mini player, cover art for a single song, Keyboard Shortcuts window, Listening
+  History's and Statistics' new columns (sessions 86–89).
 - **In-app update on the home PC** failed for v0.13.0 ("Access to the path is denied"):
   its copy ran from a folder AudioFool couldn't rename files in. The user moved it to
-  `%LOCALAPPDATA%\Programs\AudioFool`; Refresh is to be tried again on the next release.
+  `%LOCALAPPDATA%\Programs\AudioFool`; Refresh is to be tried again there for v0.14.0.
   A pre-check naming the folder was offered and turned down for now (`HISTORY.md`,
   2026-12-03).
 - **Flaky tests:** the "allocates nothing" tests (`VisualizerFeedTests.A_frame_allocates_nothing`,
@@ -71,10 +71,11 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
 - The full notes of sessions 66–77 are in `HISTORY.md`; the handoff's old session list
   is there too, under *Retired from HANDOFF.md, 2026-11-11*.
 
-**Sessions 86–88** (built, installed, committed; **not yet seen by the user**; to try:
-step 2; `HISTORY.md`): Statistics in three columns; Listening History in four columns
+**Sessions 86–89** (released in v0.14.0 and installed; **not yet seen by the user**; to
+try: step 2; `HISTORY.md`): Statistics in three columns; Listening History in four columns
 with a SUMMARY card; a Keyboard Shortcuts window; a bigger logo click area; the status
-bar's buttons centred (`badb7c4`); the mini player, Ctrl+U (`62384c3`).
+bar's buttons centred (`badb7c4`); the mini player, Ctrl+U (`62384c3`); the waveform
+taller (`6366f4b`); cover art in the song's Edit Tags window (`367b3ec`).
 
 **Released in v0.13.0 and installed:** session 85, Listening History (`1ad26d4`,
 **confirmed by the user**); session 84, Lyrics, and 83, the cover viewer's zoom; session 82,
