@@ -100,6 +100,48 @@ public static class UpdateInstaller
     }
 
     /// <summary>
+    /// Loads every assembly <paramref name="root"/> uses, directly or through
+    /// another, and returns how many are loaded. Call it before <see cref="Swap"/>.
+    /// <para>
+    /// The published app is one file: its assemblies, the framework's included, sit
+    /// inside AudioFool.exe and each is read from it by name the first time it's
+    /// needed. Once the swap has put the new release's exe under that name, an
+    /// assembly not read yet can't be found, and whatever needs it throws
+    /// <see cref="FileNotFoundException"/>: Stop failed so on v0.13.0 → v0.14.0
+    /// (2026-12-08), because nothing had been played and ManagedBass.Mix wasn't
+    /// loaded. Read beforehand, they stay in memory for the rest of this copy's life.
+    /// One that can't be loaded is skipped.
+    /// </para>
+    /// </summary>
+    public static int LoadEverything(System.Reflection.Assembly root)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pending = new Stack<System.Reflection.Assembly>();
+        seen.Add(root.GetName().Name ?? "");
+        pending.Push(root);
+
+        while (pending.Count > 0)
+        {
+            foreach (var name in pending.Pop().GetReferencedAssemblies())
+            {
+                if (!seen.Add(name.Name ?? ""))
+                    continue;
+
+                try
+                {
+                    pending.Push(System.Reflection.Assembly.Load(name));
+                }
+                catch (Exception ex) when (ex is FileNotFoundException or FileLoadException or BadImageFormatException)
+                {
+                    // Referenced but not shipped (a facade nobody calls): nothing to keep.
+                }
+            }
+        }
+
+        return seen.Count;
+    }
+
+    /// <summary>
     /// Removes the <c>.old</c> files an update left in <paramref name="appFolder"/>.
     /// One still in use is left for the next start.
     /// </summary>

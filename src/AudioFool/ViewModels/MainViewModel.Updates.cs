@@ -88,8 +88,15 @@ public sealed partial class MainViewModel
             await Task.Run(() =>
             {
                 UpdateInstaller.Extract(zip, staging);
-                UpdateInstaller.Swap(staging, appFolder);
+                // Everything this copy may still run is read from its exe now:
+                // after the swap that name is the new release's (UpdateInstaller).
+                UpdateInstaller.LoadEverything(typeof(App).Assembly);
             });
+
+            // Stopped before the swap, so the playback code runs while this copy's
+            // own files are still in place. The message said the music would stop.
+            _engine.Stop();
+            await Task.Run(() => UpdateInstaller.Swap(staging, appFolder));
         }
         catch (Exception ex) when (ex is UpdateCheckException or IOException or UnauthorizedAccessException)
         {
@@ -122,7 +129,6 @@ public sealed partial class MainViewModel
             return;
         }
 
-        _engine.Stop();
         StatusText = $"Restarting into AudioFool {shown}…";
 
         // The ordinary close: settings and the library are saved, a tag save still

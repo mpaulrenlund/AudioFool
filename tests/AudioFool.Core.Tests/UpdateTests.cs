@@ -243,6 +243,18 @@ public class UpdateTests : IDisposable
         Assert.Empty(Directory.EnumerateFiles(app, "*.old", SearchOption.AllDirectories));
     }
 
+    [Fact]
+    public void LoadEverything_loads_what_the_app_uses_before_the_swap()
+    {
+        // ManagedBass.Mix is the one Stop needed after the v0.14.0 swap (2026-12-08).
+        var count = UpdateInstaller.LoadEverything(typeof(UpdateInstaller).Assembly);
+
+        var loaded = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name).ToHashSet();
+        Assert.Contains("ManagedBass.Mix", loaded);
+        Assert.Contains("TagLibSharp", loaded);
+        Assert.True(count > 10, $"only {count} assemblies");
+    }
+
     private string Zip(params (string Name, string Text)[] entries)
     {
         var path = Path.Combine(_root, Guid.NewGuid().ToString("N") + ".zip");
