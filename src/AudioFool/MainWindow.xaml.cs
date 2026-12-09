@@ -294,6 +294,10 @@ public partial class MainWindow : FluentWindow
         if (e.Cancel)
             return;
 
+        // The music stops with the click on X, not seconds later once the
+        // saves at exit are done.
+        _viewModel.SilenceForExit();
+
         // A save still running is finished first (the status bar says so), then
         // the window closes itself. A second close meanwhile changes nothing.
         if (_viewModel.IsWriting)

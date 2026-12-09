@@ -984,6 +984,18 @@ public sealed class AudioEngine : IFileHolder, IDisposable
         SetState(PlaybackState.Stopped);
     }
 
+    /// <summary>
+    /// Quitting: the device stops at once and drops what it had buffered, so the
+    /// music ends with the click on X rather than once the saves at exit are done
+    /// (2-3 seconds later). The state isn't touched, so nothing reacts as to a
+    /// Stop; <see cref="Dispose"/> lets go of the rest.
+    /// </summary>
+    public void Silence()
+    {
+        lock (_gate)
+            _output?.Stop();
+    }
+
     /// <summary>Closes the device connection; the streams must be gone first (it frees the mixer). Caller holds <see cref="_gate"/>.</summary>
     private void CloseOutputLocked()
     {

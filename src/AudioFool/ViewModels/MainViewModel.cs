@@ -2882,6 +2882,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SaveVolumeOnly();
     }
 
+    /// <summary>The window is closing: the music stops now, before the saves at exit.</summary>
+    public void SilenceForExit() => _engine.Silence();
+
     /// <summary>
     /// Persists just the volume, which is the only setting not written the moment
     /// it changes.
