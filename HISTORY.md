@@ -5357,6 +5357,19 @@ longer opens taller than its cards (a second fit once on screen).
   messages, and whether to chase the flaky tests (a likely cause in the review, §8).
   Nothing was turned down.
 
+### 2026-12-10: session 91, the user's confirmations
+
+- **Confirmed by the user** ("Everything from this list is working correctly"): session
+  90's fixes (play, Pause, Next and Stop as usual; closing during a save of the playing
+  song); the Genius window (session 75); the equalizer (sessions 79–80); sessions 86–88
+  in v0.14.0 (the mini player, the status bar centred, Listening History's SUMMARY card,
+  Statistics' three columns, Keyboard Shortcuts, the logo's click area); and the close X
+  since the safety net (no ignored click, the window buttons still highlight on hover).
+- **HANDOFF:** the Genius step and the close-X step retired (below, *Retired from
+  HANDOFF.md, 2026-12-10, session 91*); the remaining steps renumbered 0–4 (the cleanup
+  review is now step 4, the smaller items step 3). Still to try: session 89 and the
+  older lists not named above. No code changed.
+
 ## Reference notes retired from the handoff
 
 
@@ -6214,3 +6227,48 @@ the UI/UX review's fixes (`d751f15`; `design/ux-review.md` *Status* has what's o
 82–84 **not yet seen by the user**, nor sessions 75–80 (Genius, Statistics' rows, the cover
 colour, the equalizer and EQ panel): what to try is in next steps 1 and 2. The per-session
 lines that stood here are in `HISTORY.md`, *Retired from HANDOFF.md, 2026-12-03*.
+
+### Retired from HANDOFF.md, 2026-12-10, session 91
+
+Moved here word for word once the user confirmed them (session 91). The old next steps 1
+and 3, and next step 2's items for sessions 86–88 and 90:
+
+1. **Ask how the Genius window went** (session 75; installed, never seen by the user).
+   Right-click a song → Genius…, or Ctrl+G. Worth hearing about: a song it matched to
+   the wrong page, or missed though Genius has it (the fix is in `GeniusMatch`, see
+   *The Genius window* in `docs/architecture.md`); how the sections read; "Show 50 more"
+   on a song with many comments; the closest results offered for a soundtrack or
+   instrumental. A design note from the user means the usual plan-then-approve loop.
+
+   - **Session 90:** play, Pause, Next and Stop as usual (the freeze fix is in the
+     song-end code); close AudioFool while a tag save of the playing song runs (the music
+     stays off).
+   - **Session 88:** Ctrl+U: the corner, a drag, a click on the line, a double-click back.
+   - **Session 87:** the status bar's buttons and text centred in the strip under the
+     playback bar; Listening History's SUMMARY card (the top artist's cover from the
+     drive, the period switch).
+   - **Session 86:** a click just beside or above the logo opens the menu and it stays
+     open (the corner still resizes the window); Statistics' three columns, fitted to its
+     cards; Listening History's four columns, Close under RECENTLY PLAYED;
+     Settings › Keyboard Shortcuts….
+
+3. **The close X that sometimes ignores clicks** (sessions 51, 59 and 66). In tag
+   windows and Statistics the X sometimes ignored **several clicks in a row**. Since
+   session 66 `Services/CloseButtonSafetyNet` clicks the X when WPF-UI loses a click, and
+   the click log records every hit test between a press on the X and its release (*The
+   close X: safety net and click log* in `docs/architecture.md`). The user: "It's working
+   well so far."
+   - Ask whether it has ignored a click since, and whether the window buttons still
+     highlight on hover (session 51's fallback was removed over that, though it was
+     never shown to be the cause).
+   - Read the `titlebar:` lines in `playback.log`. "WPF-UI lost the click on the X; the
+     safety net clicked it" marks each catch. The "hit test at x,y from another thread,
+     pointer at ..., over nothing; X pressed True" line before it is the question that
+     wiped the mark: a spot far from the pointer, sent by another thread, means another
+     program (PowerToys, Logi Options+, ShareX and Teams run here; quitting them one at
+     a time during a spell would name it). If no hit test shows and the mark is already
+     False at the first one, the press never registered: look at WPF-UI's handling of
+     the press instead.
+
+   Answered in session 91: no ignored click since, and the buttons still highlight. If
+   it is reported again, the `titlebar:` reading above is the place to start.

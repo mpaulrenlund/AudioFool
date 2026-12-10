@@ -145,7 +145,7 @@ later step.
   1478 (the EQ gets handed over the same way). The readout: `OutputReadout.Describe`
   (`OutputReadout.cs` line 15), called at `AudioEngine.cs` line 571; spec §6.7's readout
   line (`theme-spec.md` line 308) changes with it.
-- `AudioEngine` has no tests (HANDOFF step 5). Keep the logic in small tested Core
+- `AudioEngine` has no tests (HANDOFF step 3). Keep the logic in small tested Core
   pieces, as session 67 did with `TrackEnd`, `ReopenPoint` and `DopRule`.
 
 ## The filters

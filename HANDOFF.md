@@ -1,6 +1,7 @@
 # AudioFool — session handoff
 
-Updated 2026-12-10 (session 90: the cleanup review and four fixes). Read this alongside
+Updated 2026-12-10 (session 90: the cleanup review and four fixes; session 91: the
+user's confirmations). Read this alongside
 `README.md`: the README covers *how the app works*, this covers *where things stand and
 what is open*. How-to and reference notes are in `docs/` (index at the end); read a file
 only when its line says so. What each past session changed, and why, is in
@@ -54,7 +55,7 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
 
 - **Session 90 (2026-12-10):** a cleanup review of the whole app,
   **`docs/cleanup-review.md`** (ranked, with what's fixed), and four fixes from it,
-  committed `f17f2fa`, installed, **not yet seen by the user**: Pause, Next, Stop or a
+  committed `f17f2fa`, installed, **confirmed by the user** (session 91): Pause, Next, Stop or a
   save at the exact end of a song froze the app for good (*The END sync and the engine's
   lock*, `docs/architecture.md`); the X during a save of the playing song started it
   again; song rewrites now on the disk before the swap; background faults logged. Also
@@ -81,23 +82,27 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
   shell (*A launch from Claude's shell writes playback.log* in `docs/traps.md`).
 - Old session lists: `HISTORY.md`, *Retired from HANDOFF.md* (2026-11-11 onwards).
 
-**Released and installed, not yet seen by the user** (to try: steps 1 and 2): sessions
-86–89 in v0.14.0 (Statistics' three columns, Listening History's four columns and SUMMARY
-card, Keyboard Shortcuts, the logo's click area, the status bar centred, the mini
-player, the taller waveform, a single song's cover art); sessions 82–84 and 75–80 in
-v0.13.0 and before (the UI/UX fixes, Lyrics, the cover zoom; Genius, Statistics' rows,
-the cover colour, the equalizer). Session 85, Listening History, **confirmed by the user**.
+**Confirmed by the user** (session 91, 2026-12-10; `HISTORY.md`): session 90's fixes,
+sessions 86–88 (Statistics' three columns, Listening History's SUMMARY card, Keyboard
+Shortcuts, the logo's click area, the status bar centred, the mini player), the Genius
+window (75), the equalizer (79–80), and the close X's safety net (no ignored click,
+hover fine). Session 85, Listening History, confirmed before.
+
+**Released and installed, not yet seen by the user** (to try: step 1): session 89 (the
+taller waveform, a single song's cover art); sessions 82–84 and 76–78 (the UI/UX fixes,
+Lyrics, the cover zoom; Statistics' rows, the cover colour).
 
 **Waiting on the user:** which of the UI/UX review's open items to take next (its
-*Status*, `design/ux-review.md`); which cleanup items to take next (step 6), whether the
+*Status*, `design/ux-review.md`); which cleanup items to take next (step 4), whether the
 never-wired `ScanOnStartup` setting goes or gets wired up, and whether ~14 messages
-change " - " to " · " (`docs/cleanup-review.md` §2, §9); how the equalizer went (step 2);
-how the Genius window went (step 1); whether the close X has ignored a click since the safety net (step 3); whether
+change " - " to " · " (`docs/cleanup-review.md` §2, §9); whether
 to chase the flaky "allocates nothing" tests; how the home PC's in-app update goes on the
 next release.
 
-**Known open bugs:** the close X that sometimes ignores clicks (step 3; a safety net
-covers it); the small items under step 5.
+**Known open bugs:** only the small items under step 3. The close X's ignored clicks
+are caught by the safety net (*The close X: safety net and click log* in
+`docs/architecture.md`; the old step is in `HISTORY.md`, *Retired from HANDOFF.md,
+2026-12-10, session 91*).
 
 **Audio pops** were traced to the work laptop (sessions 55–57), not AudioFool. Closed;
 don't raise it. If they are reported again, read *If audio pops are reported again* in
@@ -123,56 +128,26 @@ Standing preferences from the user that the code doesn't show:
 ## Suggested next steps
 
 Open items only; finished ones are in `HISTORY.md`. Open a session with step 0, then ask
-about step 1 (ask; don't re-explain), then step 2, then step 3, then which of 4, 5 and 6.
+about step 1 (ask; don't re-explain), then which of 2, 3 and 4.
 
 0. **Listening History** (session 85): set up, imported and in use on the desktop and
    both phones. A newer Last.fm export only matters for plays made before a phone had
    0.25.0 (`tools/lastfm-import`, `docs/listening-history.md`).
-1. **Ask how the Genius window went** (session 75; installed, never seen by the user).
-   Right-click a song → Genius…, or Ctrl+G. Worth hearing about: a song it matched to
-   the wrong page, or missed though Genius has it (the fix is in `GeniusMatch`, see
-   *The Genius window* in `docs/architecture.md`); how the sections read; "Show 50 more"
-   on a song with many comments; the closest results offered for a soundtrack or
-   instrumental. A design note from the user means the usual plan-then-approve loop.
-2. **Ask the user to try what was checked off-screen only:**
-   - **Session 90:** play, Pause, Next and Stop as usual (the freeze fix is in the
-     song-end code); close AudioFool while a tag save of the playing song runs (the music
-     stays off).
-   - **Session 88:** Ctrl+U: the corner, a drag, a click on the line, a double-click back.
-   - **Session 87:** the status bar's buttons and text centred in the strip under the
-     playback bar; Listening History's SUMMARY card (the top artist's cover from the
-     drive, the period switch).
-   - **Session 86:** a click just beside or above the logo opens the menu and it stays
-     open (the corner still resizes the window); Statistics' three columns, fitted to its
-     cards; Listening History's four columns, Close under RECENTLY PLAYED;
-     Settings › Keyboard Shortcuts….
+1. **Ask the user to try what was checked off-screen only:**
+   - **Session 89:** the seekbar waveform as tall as Play/Pause; Edit Tags on one song of
+     an album with different covers: Choose Image… or Search Internet…, then Save (that
+     song's picture only; the bar's cover follows).
    - **Sessions 39–84** (the × after the status text, drives, Explorer double-clicks,
      Clear All, album saves, a Bit-Perfect rate change, playlist edge scrolling; the
-     equalizer and EQ panel, the cover colours, ARTIST VS ALBUM ARTIST, LEADING ZEROS;
-     Lyrics, the cover viewer's zoom, session 82's UI/UX fixes): the lists are in
-     `HISTORY.md`, *Retired from HANDOFF.md*, 2026-12-03, 2026-12-07 and 2026-12-10.
-3. **The close X that sometimes ignores clicks** (sessions 51, 59 and 66). In tag
-   windows and Statistics the X sometimes ignored **several clicks in a row**. Since
-   session 66 `Services/CloseButtonSafetyNet` clicks the X when WPF-UI loses a click, and
-   the click log records every hit test between a press on the X and its release (*The
-   close X: safety net and click log* in `docs/architecture.md`). The user: "It's working
-   well so far."
-   - Ask whether it has ignored a click since, and whether the window buttons still
-     highlight on hover (session 51's fallback was removed over that, though it was
-     never shown to be the cause).
-   - Read the `titlebar:` lines in `playback.log`. "WPF-UI lost the click on the X; the
-     safety net clicked it" marks each catch. The "hit test at x,y from another thread,
-     pointer at ..., over nothing; X pressed True" line before it is the question that
-     wiped the mark: a spot far from the pointer, sent by another thread, means another
-     program (PowerToys, Logi Options+, ShareX and Teams run here; quitting them one at
-     a time during a spell would name it). If no hit test shows and the mark is already
-     False at the first one, the press never registered: look at WPF-UI's handling of
-     the press instead.
-4. **A visible, editable queue view**: the most conspicuous missing player feature.
+     cover colours, ARTIST VS ALBUM ARTIST, LEADING ZEROS; Lyrics, the cover viewer's
+     zoom, session 82's UI/UX fixes): the lists are in `HISTORY.md`, *Retired from
+     HANDOFF.md*, 2026-12-03, 2026-12-07 and 2026-12-10 (the equalizer's items there
+     are confirmed).
+2. **A visible, editable queue view**: the most conspicuous missing player feature.
    The equalizer's later steps, each its own design round, none asked for yet: a slider
    editor like Peace's, the GraphicEQ format, presets per headphone switching on their
    own (`docs/equalizer-plan.md`, *Not in this change*).
-5. **Smaller open items** (session 60's review is otherwise all fixed):
+3. **Smaller open items** (session 60's review is otherwise all fixed):
    - `AudioEngine` itself has no tests (1,800 lines; `OutputChain` and `BassRuntime`
      neither). Session 67 pulled the playback decisions out into tested pieces
      (`TrackEnd`, `ReopenPoint`, `DopRule`, `PlayOrder.Candidates`); the next seams are in
@@ -187,7 +162,7 @@ about step 1 (ask; don't re-explain), then step 2, then step 3, then which of 4,
      the media keys from any app, the song and cover in Windows 11's media pop-up,
      headphone buttons; F9–F11 could then go) and a Duplicates row in Statistics (albums
      held twice, and the space they take).
-6. **The cleanup review** (session 90, `docs/cleanup-review.md`; its bugs are fixed).
+4. **The cleanup review** (session 90, `docs/cleanup-review.md`; its bugs are fixed).
    Recommended order, none picked yet: a quick sweep (dead code incl. `ScanOnStartup`,
    the one warning, one HttpClient setup, log failed saves, the flaky-test fix); `Track`
    as a record; the tag window's rules into Core with tests; split `MainViewModel` and
