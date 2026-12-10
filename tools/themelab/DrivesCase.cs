@@ -108,7 +108,7 @@ internal static partial class Program
             var music = $@"{first}\Music";
 
             MainViewModel.PlaylistsPath = Path.Combine(scratch, "playlists.json");
-            var settings = new AppSettings { MusicFolders = [music], ScanOnStartup = true, GlobalHotkeys = false };
+            var settings = new AppSettings { MusicFolders = [music], GlobalHotkeys = false };
             var runtime = new BassRuntime();
             engine = new AudioEngine(runtime);
             var vm = new MainViewModel(engine, runtime, new AlbumArtService(), settings)

@@ -1001,7 +1001,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // -------------------------------------------------------------- scanning
 
-    [RelayCommand]
     private async Task ScanAsync()
     {
         if (IsScanning)
@@ -1733,7 +1732,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         return message;
     }
 
-    /// <summary>What clicking a Statistics row does: go to an artist, or filter to a subset.</summary>
+    /// <summary>What clicking a Statistics row does: filters the library to that row's songs.</summary>
     public void ApplyStatisticsChoice(BarRow row)
     {
         if (row.Filter is { } filter)

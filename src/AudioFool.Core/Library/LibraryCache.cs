@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AudioFool.Core.Models;
+using AudioFool.Core.Playback;
 
 namespace AudioFool.Core.Library;
 
@@ -130,6 +131,7 @@ public sealed class LibraryCache
                                      or NotSupportedException)
         {
             // A cache that fails to save just means the next start is slow.
+            PlaybackDiagnostics.Note($"library cache not saved: {ex.GetType().Name}: {ex.Message}");
         }
     }
 

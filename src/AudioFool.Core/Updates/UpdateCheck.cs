@@ -18,28 +18,12 @@ public sealed class UpdateCheck
 {
     public const string LatestReleaseUrl = "https://api.github.com/repos/mpaulrenlund/AudioFool/releases/latest";
 
-    private const string UserAgent = "AudioFool/1.0 (personal music player)";
-
-    private static readonly HttpClient SharedHttp = CreateClient();
+    // No limit on the client: the check and the download each set their own.
+    private static readonly HttpClient SharedHttp = AppHttp.Create(Timeout.InfiniteTimeSpan);
 
     private readonly HttpClient _http;
 
     public UpdateCheck(HttpClient? http = null) => _http = http ?? SharedHttp;
-
-    private static HttpClient CreateClient()
-    {
-        var client = new HttpClient(new SocketsHttpHandler
-        {
-            AutomaticDecompression = DecompressionMethods.All,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        })
-        {
-            // The check itself; a download sets its own, longer, limit.
-            Timeout = Timeout.InfiniteTimeSpan,
-        };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-        return client;
-    }
 
     /// <summary>
     /// The newest release, or null when the repository has none with a zip.

@@ -101,7 +101,6 @@ internal sealed class OutputChain : IDisposable
         _eqOld = new float[eqChunk];
         _eqNew = new float[eqChunk];
         SampleRate = sampleRate;
-        Channels = channels;
         Mode = mode;
     }
 
@@ -134,7 +133,6 @@ internal sealed class OutputChain : IDisposable
     public int MixerRate { get; }
 
     public int SampleRate { get; private set; }
-    public int Channels { get; private set; }
     public OutputMode Mode { get; }
 
     /// <summary>
@@ -468,8 +466,6 @@ internal sealed class OutputChain : IDisposable
             // in shared mode; report what we actually got.
             if (info.Frequency > 0)
                 chain.SampleRate = info.Frequency;
-            if (info.Channels > 0)
-                chain.Channels = info.Channels;
         }
 
         chain.DeviceBitDepth = depth;

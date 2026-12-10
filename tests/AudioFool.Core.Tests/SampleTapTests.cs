@@ -194,10 +194,12 @@ public class SampleTapTests
             var at = handle.AddrOfPinnedObject();
             tap.Write(0, at, 20);   // anything first-time out of the way
 
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 1; i <= 10_000; i++)
-                tap.Write(i * 20L, at, 20);
-            Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            var position = 20L;
+            Assert.Equal(0, Allocations.Fewest(() =>
+            {
+                for (var i = 0; i < 10_000; i++, position += 20)
+                    tap.Write(position, at, 20);
+            }));
         }
         finally
         {

@@ -10,7 +10,9 @@ namespace AudioFool.Core.Playback;
 /// A plain-text log of how well the device is being kept fed, for tracking down
 /// stutters. Nothing here changes what is played.
 /// <para>
-/// Three things are recorded. Every device pull (<see cref="OutputChain"/>'s Fill)
+/// Beside the app's own lines (<see cref="Note"/>: tracks started, a fault on
+/// background work, a save that failed, the title bar's click log), three things
+/// about the device are recorded. Every device pull (<see cref="OutputChain"/>'s Fill)
 /// is timed; a slow one is logged with how much of that time the thread actually
 /// computed (CPU cycles) and how much the GC had it paused, so a slow disk read
 /// (waiting, little CPU), heavy decoding (busy) and a GC pause can be told apart.

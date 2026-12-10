@@ -31,8 +31,7 @@ public sealed class GitHubException(int status, string message, Exception? inner
 /// </summary>
 public sealed partial class GitHubContents
 {
-    private const string UserAgent = "AudioFool/1.0 (personal music player)";
-    private static readonly HttpClient SharedHttp = CreateClient();
+    private static readonly HttpClient SharedHttp = AppHttp.Create(TimeSpan.FromSeconds(30));
 
     private readonly HttpClient _http;
     private readonly string _repo;
@@ -72,19 +71,6 @@ public sealed partial class GitHubContents
 
     [GeneratedRegex(@"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", RegexOptions.CultureInvariant)]
     private static partial Regex RepoPattern();
-
-    private static HttpClient CreateClient()
-    {
-        var client = new HttpClient(new SocketsHttpHandler
-        {
-            AutomaticDecompression = DecompressionMethods.All,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        })
-        {
-            Timeout = TimeSpan.FromSeconds(30),
-        };
-        return client;
-    }
 
     /// <summary>The files in a folder; none when the folder (or the whole repository) is still empty.</summary>
     public async Task<IReadOnlyList<RemoteFile>> ListAsync(string folder, CancellationToken ct)
@@ -144,7 +130,8 @@ public sealed partial class GitHubContents
         using var request = new HttpRequestMessage(method, url) { Content = content };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
         request.Headers.Accept.ParseAdd(accept);
-        request.Headers.UserAgent.ParseAdd(UserAgent);
+        // On the request as well, for a client handed in (GitHub refuses a request without one).
+        request.Headers.UserAgent.ParseAdd(AppHttp.UserAgent);
         request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
 
         try

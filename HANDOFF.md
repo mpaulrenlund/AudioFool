@@ -60,6 +60,10 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
   lock*, `docs/architecture.md`); the X during a save of the playing song started it
   again; song rewrites now on the disk before the swap; background faults logged. Also
   installed with it: `4270b74` (the X silences the music at once).
+- **Session 91 (2026-12-10):** the cleanup review's quick sweep (dead code incl.
+  `ScanOnStartup`, the one warning, one HttpClient setup `AppHttp`, failed saves logged,
+  the flaky-test fix): `docs/cleanup-review.md`, top. Build 0 warnings. Installed
+  (19 files, hashes identical); nothing in it shows on screen.
 - **1,310 tests** pass. **Last release: v0.14.1** (2026-12-08, tag on `563ce68`): the
   in-app update's fix (every assembly loaded before the swap). v0.14.0 (`6db23ad`) had
   the mini player, cover art for a single song, Keyboard Shortcuts window, Listening
@@ -72,10 +76,9 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
   the fix is first tried for real on the update after it.
   A pre-check naming the folder was offered and turned down for now (`HISTORY.md`,
   2026-12-03).
-- **Flaky tests:** the "allocates nothing" tests (`VisualizerFeedTests.A_frame_allocates_nothing`,
-  `SampleTapTests.Copying_a_block_allocates_nothing`, before them `LiveSpectrumTests`)
-  fail now and then and pass on a rerun. Whether to chase it was asked in session 79,
-  not answered. Likely cause and a one-line fix to try: `docs/cleanup-review.md` §8.
+- **Flaky tests:** the four "allocates nothing" tests failed now and then; fixed in
+  session 91 (no tiered JIT in the test project, `Allocations.Fewest`). Watch that
+  they stay quiet.
 - **The library cache is version 4** (session 76: `Track.LeadingZeros`). The first start
   after installing re-reads every song's tags in the background, once.
 - An install is checked by hashing the files, not by launching AudioFool from Claude's
@@ -93,11 +96,9 @@ taller waveform, a single song's cover art); sessions 82–84 and 76–78 (the U
 Lyrics, the cover zoom; Statistics' rows, the cover colour).
 
 **Waiting on the user:** which of the UI/UX review's open items to take next (its
-*Status*, `design/ux-review.md`); which cleanup items to take next (step 4), whether the
-never-wired `ScanOnStartup` setting goes or gets wired up, and whether ~14 messages
-change " - " to " · " (`docs/cleanup-review.md` §2, §9); whether
-to chase the flaky "allocates nothing" tests; how the home PC's in-app update goes on the
-next release.
+*Status*, `design/ux-review.md`); which cleanup items to take next (step 4), and whether
+~14 messages change " - " to " · " (`docs/cleanup-review.md` §9); how the home PC's
+in-app update goes on the next release.
 
 **Known open bugs:** only the small items under step 3. The close X's ignored clicks
 are caught by the safety net (*The close X: safety net and click log* in
@@ -154,8 +155,6 @@ about step 1 (ask; don't re-explain), then which of 2, 3 and 4.
      `docs/cleanup-review.md` §5.
    - Unverified, ask before chasing: tracker modules are played without BASS's Prescan,
      which may mean no seeking in them (`docs/cleanup-review.md` §1).
-   - `LiveSpectrumTests.An_update_allocates_nothing` used to fail now and then; made
-     sturdier in session 67. Watch that it stays quiet.
    - A folder added during a scan is skipped by that scan (F5 or the next start reads
      it); small, left out on purpose.
    - **Ideas offered in session 66, not picked yet:** Windows' own media controls (SMTC:
@@ -163,8 +162,7 @@ about step 1 (ask; don't re-explain), then which of 2, 3 and 4.
      headphone buttons; F9–F11 could then go) and a Duplicates row in Statistics (albums
      held twice, and the space they take).
 4. **The cleanup review** (session 90, `docs/cleanup-review.md`; its bugs are fixed).
-   Recommended order, none picked yet: a quick sweep (dead code incl. `ScanOnStartup`,
-   the one warning, one HttpClient setup, log failed saves, the flaky-test fix); `Track`
+   The quick sweep is done (session 91). Recommended order for the rest: `Track`
    as a record; the tag window's rules into Core with tests; split `MainViewModel` and
    `MainWindow` into partials. Later: ThemeLab's `Main`, AudioEngine seams. The shared
    dialog styles are visual: plan first.

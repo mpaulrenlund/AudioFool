@@ -182,7 +182,7 @@ internal static partial class Program
 
             MainViewModel Make(List<string> folders, List<string> disabled) =>
                 new(folderEngine, folderRuntime, new AlbumArtService(),
-                    new AppSettings { MusicFolders = folders, DisabledFolders = disabled, ScanOnStartup = false, GlobalHotkeys = false });
+                    new AppSettings { MusicFolders = folders, DisabledFolders = disabled, GlobalHotkeys = false });
             string Describe(MainViewModel m) =>
                 string.Join(" | ", m.FolderFilters.Select(f => $"{f.FolderPath} [{(f.IsEnabled ? "ticked" : "unticked")}]"));
             void Await(Task task)
@@ -248,7 +248,6 @@ internal static partial class Program
         // short-circuits before any scan.
         var settings = new AppSettings
         {
-            ScanOnStartup = false,
             GlobalHotkeys = false,
         };
 
@@ -3135,10 +3134,6 @@ internal static partial class Program
         return null;
     }
 
-    /// <summary>
-    /// Prints the resolved value of every theme resource key listed, so token
-    /// defaults can be baked from what WPF-UI actually supplies.
-    /// </summary>
     /// <summary>
     /// Prints what each key resolves to from the application's resources. The
     /// keys come from <paramref name="keysPath"/> (one per line) when given,

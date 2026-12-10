@@ -14,6 +14,30 @@ resolves. There are no TODO/FIXME/HACK comments and very little dead code.
 
 Effort: **S** about an hour, **M** about a session, **L** several sessions.
 
+**The quick sweep, done on 2026-12-10 (session 91), installed and committed:**
+- Dead code gone: `AppSettings.ScanOnStartup` (the user's call: delete) and ThemeLab's
+  three settings of it, `BassRuntime.AvailableFormats` and `DsdConversionRate` (the
+  `Bass.Configure` kept), `OutputChain.Channels`, `WindowPlacement.MoveTo`, the unbound
+  `ScanCommand`; `BassRuntime.IsInitialised` is private. Kept: `OutputChain.Start()`'s
+  bool, the test-only members, the visualizer groundwork, the unused tokens (§2: a
+  token change touches both token files and the specs; not taken).
+- Stale comments fixed: `AudioEngine.HoldsFile`, the `PlaybackDiagnostics` summary,
+  `ApplyStatisticsChoice`, `TokenResources` (25 styles), ThemeLab's double `Dump`
+  summary, `ThemeLab.csproj` → `docs/verifying.md`.
+- The CS8620 warning: the build gives **0 warnings**.
+- One HttpClient setup: `AudioFool.Core.AppHttp` (`Create(timeout)` and `UserAgent`),
+  used by the five clients. The User-Agent now carries the running app's version,
+  "AudioFool/0.14.1 (personal music player; Windows)", for all five (LRCLIB's had
+  "; Windows" already). The "can't be reached" wrapping is unchanged.
+- Failed saves logged: `AppSettings.Save`, `LibraryCache.Save`, `PlaylistStore.Save`
+  and `CoverCache.Save` write one line to playback.log.
+- The flaky tests: `<TieredCompilation>false</TieredCompilation>` in the test project,
+  and `Allocations.Fewest` (warm-up, then the fewest bytes over 5 rounds) in all four
+  "allocates nothing" tests. The tests now log to a temporary file
+  (`TestSetup`, a module initializer), never the real playback.log.
+- Verified: Release build of the solution and ThemeLab, 0 warnings; 1,310 tests pass
+  three runs in a row; the four allocation tests pass 15 fresh runs in a row.
+
 ---
 
 ## 1. Real bugs found along the way (fix first)

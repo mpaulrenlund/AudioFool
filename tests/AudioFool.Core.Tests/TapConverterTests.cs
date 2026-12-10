@@ -253,9 +253,10 @@ public class TapConverterTests
         FillDop(converter, 0.25);
         converter.Convert();
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 20; i++)
-            converter.Convert();
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, Allocations.Fewest(() =>
+        {
+            for (var i = 0; i < 20; i++)
+                converter.Convert();
+        }));
     }
 }

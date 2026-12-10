@@ -2,6 +2,7 @@ using System.Text.Json;
 using AudioFool.Core.Analysis;
 using AudioFool.Core.Library;
 using AudioFool.Core.Models;
+using AudioFool.Core.Playback;
 
 namespace AudioFool.Core.Art;
 
@@ -66,6 +67,7 @@ public sealed class CoverCache
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             // Unsaved results only mean those files are read again next time.
+            PlaybackDiagnostics.Note($"cover check results not saved: {ex.GetType().Name}: {ex.Message}");
         }
     }
 

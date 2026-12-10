@@ -47,14 +47,12 @@ public sealed partial class OnlineArtSearch
 {
     public const int MinimumSize = 600;
 
-    /// <summary>MusicBrainz asks every client to identify itself.</summary>
-    private const string UserAgent = "AudioFool/1.0 (personal music player)";
-
     private const int ProbeBytes = 64 * 1024;
     private const int ProbeBytesRetry = 512 * 1024;
     private const int MaxParallelProbes = 6;
 
-    private static readonly HttpClient Http = CreateClient();
+    // MusicBrainz asks every client to identify itself: AppHttp's User-Agent does.
+    private static readonly HttpClient Http = AppHttp.Create(TimeSpan.FromSeconds(20));
 
     private readonly string? _fanartApiKey;
 
@@ -62,20 +60,6 @@ public sealed partial class OnlineArtSearch
         _fanartApiKey = string.IsNullOrWhiteSpace(fanartApiKey) ? null : fanartApiKey.Trim();
 
     public bool HasFanartKey => _fanartApiKey is not null;
-
-    private static HttpClient CreateClient()
-    {
-        var client = new HttpClient(new SocketsHttpHandler
-        {
-            AutomaticDecompression = DecompressionMethods.All,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        })
-        {
-            Timeout = TimeSpan.FromSeconds(20),
-        };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-        return client;
-    }
 
     /// <summary>
     /// Searches every source and reports each candidate that passes the size and

@@ -48,7 +48,7 @@ public sealed class BassRuntime
     private Timer? _deviceSettle;
     private string? _deviceId;
 
-    public bool IsInitialised { get; private set; }
+    private bool IsInitialised { get; set; }
 
     /// <summary>
     /// Raised, on a worker thread, once the Windows default output device has
@@ -70,9 +70,6 @@ public sealed class BassRuntime
 
     /// <summary>Rates the default device accepts in exclusive mode, ascending.</summary>
     public IReadOnlyList<int> ExclusiveRates { get; private set; } = [];
-
-    /// <summary>Add-ons that loaded, by the formats they enable.</summary>
-    public IReadOnlyList<string> AvailableFormats { get; private set; } = [];
 
     /// <summary>Add-ons we looked for and didn't find.</summary>
     public IReadOnlyList<string> MissingFormats { get; private set; } = [];
@@ -133,14 +130,7 @@ public sealed class BassRuntime
 
     private void LoadPlugins()
     {
-        var available = new List<string>();
         var missing = new List<string>();
-
-        // Always present in bass.dll itself.
-        available.Add("MP3");
-        available.Add("Ogg Vorbis");
-        available.Add("WAV / AIFF");
-        available.Add("MOD / S3M / XM / IT");
 
         // Resolve against the executable's own folder. A bare filename is resolved
         // against the working directory instead, which is wherever the app happened
@@ -162,17 +152,11 @@ public sealed class BassRuntime
             }
 
             if (handle != 0)
-            {
                 _pluginHandles.Add(handle);
-                available.Add(formats);
-            }
             else
-            {
                 missing.Add(formats);
-            }
         }
 
-        AvailableFormats = available;
         MissingFormats = missing;
     }
 
@@ -305,11 +289,7 @@ public sealed class BassRuntime
             best = 88200;
 
         Bass.Configure(Configuration.DSDFrequency, best);
-        DsdConversionRate = best;
     }
-
-    /// <summary>Rate DSD is decoded to when the DAC can't take DSD directly.</summary>
-    public int DsdConversionRate { get; private set; } = 88200;
 
     public void Shutdown()
     {

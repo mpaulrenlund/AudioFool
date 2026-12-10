@@ -240,7 +240,7 @@ public sealed class AudioEngine : IFileHolder, IDisposable
     /// Whether a stream is decoding <paramref name="path"/> right now: the current
     /// track (paused included) or the next one, opened ahead for the gapless
     /// handover. A tag save that resizes such a file moves the audio under the
-    /// stream, so <see cref="Library.TagWriter"/> asks first.
+    /// stream, so a save goes through <see cref="Saving{T}"/>, which asks this first.
     /// </summary>
     public bool HoldsFile(string path)
     {

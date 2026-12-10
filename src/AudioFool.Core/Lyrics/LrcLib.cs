@@ -27,9 +27,6 @@ public sealed class LrcLibClient
 {
     public const string BaseUrl = "https://lrclib.net/api/";
 
-    // LRCLIB asks every app to name itself.
-    private const string UserAgent = "AudioFool/1.0 (personal music player; Windows)";
-
     private static readonly HttpClient SharedHttp = CreateClient();
 
     private readonly HttpClient _http;
@@ -38,15 +35,8 @@ public sealed class LrcLibClient
 
     private static HttpClient CreateClient()
     {
-        var client = new HttpClient(new SocketsHttpHandler
-        {
-            AutomaticDecompression = DecompressionMethods.All,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        })
-        {
-            Timeout = TimeSpan.FromSeconds(20),
-        };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+        // LRCLIB asks every app to name itself: AppHttp's User-Agent does.
+        var client = AppHttp.Create(TimeSpan.FromSeconds(20));
         client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         return client;
     }

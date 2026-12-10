@@ -126,7 +126,7 @@ public static class LocalLyrics
                     if (sylt.Format != TimestampFormat.AbsoluteMilliseconds
                         || sylt.Type is not (SynchedTextType.Lyrics or SynchedTextType.Other))
                         continue;
-                    var lrc = SyltAsLrc(sylt.Text.Select(t => (t.Time, t.Text)));
+                    var lrc = SyltAsLrc(sylt.Text.Select(t => (TimeMs: t.Time, Text: (string?)t.Text)));
                     if (lrc.Length > 0)
                     {
                         Add(lrc);

@@ -165,7 +165,7 @@ public static class TokenResources
         style.Setters.Add(new Setter(TextBlock.FontSizeProperty, t.Size));
         style.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeight.FromOpenTypeWeight(t.Weight)));
 
-        // By name, not the brush: 17 styles in the windows and Chrome.xaml are
+        // By name, not the brush: 25 styles in the windows and Chrome.xaml are
         // BasedOn these through StaticResource, so they keep this style object
         // after a theme switch, and only a reference follows the new colour.
         style.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension(t.ColorKey)));

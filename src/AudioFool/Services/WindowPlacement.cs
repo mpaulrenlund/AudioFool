@@ -123,14 +123,6 @@ public static class WindowPlacement
         return new PixelRect(info.rcWork.Left, info.rcWork.Top, info.rcWork.Right, info.rcWork.Bottom);
     }
 
-    /// <summary>Moves the window's top-left corner to (<paramref name="x"/>, <paramref name="y"/>) in pixels, keeping its size, without activating it.</summary>
-    public static void MoveTo(Window window, int x, int y)
-    {
-        var hwnd = new WindowInteropHelper(window).Handle;
-        if (hwnd != IntPtr.Zero)
-            SetWindowPos(hwnd, IntPtr.Zero, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-    }
-
     /// <summary>
     /// GetWindowPlacement's rectangle is in workspace coordinates, which are
     /// offset from screen coordinates when the taskbar sits on the top or left.
@@ -151,7 +143,6 @@ public static class WindowPlacement
     private const int SW_SHOWMINIMIZED = 2;
     private const int SW_SHOWMAXIMIZED = 3;
     private const int WPF_RESTORETOMAXIMIZED = 2;
-    private const uint SWP_NOSIZE = 0x0001;
     private const uint SWP_NOZORDER = 0x0004;
     private const uint SWP_NOACTIVATE = 0x0010;
     private const uint SWP_NOOWNERZORDER = 0x0200;

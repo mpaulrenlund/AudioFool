@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AudioFool.Core.Library;
 using AudioFool.Core.Models;
+using AudioFool.Core.Playback;
 
 namespace AudioFool.Core.Playlists;
 
@@ -271,6 +272,7 @@ public sealed class PlaylistStore
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             // Still held in memory, and written with the next change.
+            PlaybackDiagnostics.Note($"playlists not saved: {ex.GetType().Name}: {ex.Message}");
         }
     }
 }

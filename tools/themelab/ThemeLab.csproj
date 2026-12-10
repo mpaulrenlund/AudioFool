@@ -3,7 +3,7 @@
   <!--
     Renders AudioFool's real windows off-screen to a PNG, so a theme can be
     reviewed without a window appearing on the desktop or taking focus.
-    See "ThemeLab" in HANDOFF.md. Deliberately not in AudioFool.slnx - it is a
+    See "ThemeLab" in docs/verifying.md. Deliberately not in AudioFool.slnx - it is a
     development tool, not part of the app.
   -->
 

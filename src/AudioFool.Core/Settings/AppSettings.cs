@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AudioFool.Core.Library;
+using AudioFool.Core.Playback;
 using AudioFool.Core.Theme;
 
 namespace AudioFool.Core.Settings;
@@ -30,9 +31,6 @@ public sealed class AppSettings
     /// Null until something has played.
     /// </summary>
     public LastPlayedTrack? LastPlayed { get; set; }
-
-    /// <summary>Rescan the library on startup rather than waiting to be asked.</summary>
-    public bool ScanOnStartup { get; set; } = true;
 
     /// <summary>
     /// System-wide F9 / F10 / F11 playback keys. On by default, but worth knowing
@@ -300,6 +298,7 @@ public sealed class AppSettings
         {
             // Settings are a convenience; failing to save one shouldn't surface as an
             // error. The file on disk is still the last good one.
+            PlaybackDiagnostics.Note($"settings not saved: {ex.GetType().Name}: {ex.Message}");
         }
     }
 

@@ -142,9 +142,10 @@ public class VisualizerFeedTests
         feed.Next(Frame, listening: true);
         feed.Next(Frame, listening: false);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 50; i++)
-            feed.Next(Frame, listening: i % 2 == 0);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, Allocations.Fewest(() =>
+        {
+            for (var i = 0; i < 50; i++)
+                feed.Next(Frame, listening: i % 2 == 0);
+        }));
     }
 }

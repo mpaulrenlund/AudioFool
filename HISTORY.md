@@ -5368,7 +5368,17 @@ longer opens taller than its cards (a second fit once on screen).
 - **HANDOFF:** the Genius step and the close-X step retired (below, *Retired from
   HANDOFF.md, 2026-12-10, session 91*); the remaining steps renumbered 0–4 (the cleanup
   review is now step 4, the smaller items step 3). Still to try: session 89 and the
-  older lists not named above. No code changed.
+  older lists not named above.
+- **The cleanup review's quick sweep** (the user's request; `ScanOnStartup` deleted, the
+  user's call). What went, what stayed and why: `docs/cleanup-review.md`, top. In short:
+  dead code removed, stale comments fixed, the CS8620 warning gone (0 warnings), the five
+  web clients set up by `AppHttp` with a User-Agent carrying the app's version, the four
+  stores' failed saves logged to playback.log, and the flaky "allocates nothing" tests
+  fixed (no tiered JIT in the test project; `Allocations.Fewest`), with the tests' log
+  lines sent to a temporary file. Verified: Release build of the solution and ThemeLab;
+  1,310 tests, three runs; the four allocation tests, 15 fresh runs, no failure.
+  Installed with `tools\ship.ps1` (19 files, hashes identical; AudioFool wasn't
+  running); committed and pushed.
 
 ## Reference notes retired from the handoff
 

@@ -18,27 +18,11 @@ public sealed class GeniusClient
     /// <summary>Most comments Genius sends in one page.</summary>
     public const int CommentsPerPage = 50;
 
-    private const string UserAgent = "AudioFool/1.0 (personal music player)";
-
-    private static readonly HttpClient SharedHttp = CreateClient();
+    private static readonly HttpClient SharedHttp = AppHttp.Create(TimeSpan.FromSeconds(20));
 
     private readonly HttpClient _http;
 
     public GeniusClient(HttpClient? http = null) => _http = http ?? SharedHttp;
-
-    private static HttpClient CreateClient()
-    {
-        var client = new HttpClient(new SocketsHttpHandler
-        {
-            AutomaticDecompression = DecompressionMethods.All,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        })
-        {
-            Timeout = TimeSpan.FromSeconds(20),
-        };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-        return client;
-    }
 
     /// <summary>Genius's search for songs, best first.</summary>
     public async Task<IReadOnlyList<GeniusHit>> SearchAsync(string query, int count, CancellationToken ct)
