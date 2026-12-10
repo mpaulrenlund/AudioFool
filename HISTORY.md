@@ -5308,6 +5308,55 @@ longer opens taller than its cards (a second fit once on screen).
   identical). Updating to it still runs v0.14.0's updater: the notes say to play a song
   first, and to reopen AudioFool if the error shows anyway.
 
+### 2026-12-10: session 90, a cleanup review; four fixes from it
+
+- **Before this session** (`4270b74`, not logged then): the main window calls
+  `AudioEngine.Silence()` at the start of closing, so the music stops with the click on
+  X rather than 2-3 s later, after the exit saves.
+- **The review** (the user's request: cleanup and technical debt). Four reviewers took
+  Core playback, the rest of Core, the WPF C#, and the XAML / tokens / tools / tests; the
+  main claims were re-checked by hand. Written up, ranked, in `docs/cleanup-review.md`.
+  Baseline: one compiler warning (CS8620, `LocalLyrics.cs:129`), 1,307 tests, the theme
+  rules fully kept, little dead code. The debt is mostly size (`MainViewModel` 2,900
+  lines, `MainWindow.xaml.cs` 1,650, `AudioEngine` 1,750 untested, ThemeLab's 3,000-line
+  `Main`) and copy-paste (`Track`'s seven copy methods, name matching 3-4 times, five
+  HttpClient setups).
+- **Four bugs it found, fixed at the user's go-ahead** (`f17f2fa`):
+  - **A freeze at a song's end.** The END sync, on the device's thread inside a pull,
+    waited for `_gate` without a limit, while Pause, Next, Stop, a save and quitting
+    hold `_gate` around BASS calls that wait for that pull. Measured with the new
+    ThemeLab `--window gatefreeze`: `BassWasapi.Stop(true/false)`, `MixerRemoveChannel`
+    and `BassWasapi.GetData` under the lock across a track's end never returned, nor did
+    the engine's own Pause, Next and Stop. The END sync now waits at most 50 ms, then
+    leaves the rest of the pull silent and hands the end to the next pull
+    (`_endPending`, `NotePullStart`). After: every call returns in under 80 ms, Pause
+    holds on the ended song and Resume plays the next, Next plays it, Stop stops.
+    *The END sync and the engine's lock* in `docs/architecture.md`.
+  - **The X during a save of the playing song started it again** (from `4270b74`):
+    the save's hand-back restarted the device while closing waited for it. `Silence()`
+    now sets `_silenced`; `PlayCore`, `Reacquire`, `Resume` and `PrefetchAfter` check
+    it. ThemeLab `--window quitsave` (new) fails on the engine before the fix.
+  - **Song rewrites not on the disk before the swap:** `FileSwap.Replace` now flushes
+    the copy for every caller (the cover clean-ups had none; `TagWriter`'s own flush
+    dropped), and the PNG cover converter writes through the new `FileSwap.WriteNew`.
+  - **Background faults lost:** the end-of-track and prefetch work go through
+    `AudioEngine.RunLogged` (playback.log; the end of a track stops rather than show
+    Playing over silence), `App` logs `UnobservedTaskException`, and `AlbumArtService`
+    has one decoder catch list and turns any other load fault into a logged "no cover",
+    so a failure is no longer cached and thrown again for every row.
+- **Verified:** 1,310 tests (three new `FileSwapTests`); ThemeLab `quitsave`,
+  `gatefreeze` (each call), `queueend`, `splice` on two real FLACs ("joined 164 frames
+  into the block"); with the user's OK the Bit-Perfect probes `ratechange` (0 ms
+  dropped), `ratechange --stopinwait 1`, `lend` and `playbackfixes`, all passing.
+  Installed with `tools\ship.ps1` (19 files, hashes identical; AudioFool wasn't running);
+  pushed. **Not yet seen by the user.**
+- **The user's calls:** asked for the review; "fix them" for its three bugs; "start on"
+  the suspected freeze; OK'd taking the DAC for the Bit-Perfect probes; commit, install,
+  push. Still open: which cleanup items next (HANDOFF step 6), whether `ScanOnStartup`
+  (never read by the app) goes or gets wired up, the " - " → " · " wording in ~14
+  messages, and whether to chase the flaky tests (a likely cause in the review, §8).
+  Nothing was turned down.
+
 ## Reference notes retired from the handoff
 
 
@@ -6135,3 +6184,33 @@ to keep the handoff under 15 KB. None of them had been tried by the user yet.
      fixed track leaving the filter. LEADING ZEROS: the one-time re-read on the first
      start ("Updating the library for this version…", about a minute), then the row,
      and an album leaving it after Edit Album Tags → Remove Leading Zeros.
+
+### Retired from HANDOFF.md, 2026-12-10
+
+Moved here word for word to keep the handoff under 15 KB (session 90). None of next step
+2's items below had been tried by the user yet.
+
+   - **Session 84:** Lyrics on a playing song (the lit line, the follow, the wheel pausing
+     it), a click on a line of another song (starts it there), a song with a .lrc file,
+     one with lyrics only online (LRCLIB), and Ctrl+K.
+   - **Session 82:** with the SSD unplugged, open Edit Tags (greyed, the message at the
+     bottom) and double-click a song (the dot turns yellow/red beside "Can't open …"); Enter
+     and Ctrl+S in a tag window; the shortcut text in the logo menu and the song menu;
+     Statistics with no Minimize.
+   - **Session 83:** the cover viewer: the wheel or a pinch zooms at the pointer, + / − /
+     0, a drag moves a zoomed cover, the open and closed hand pointers.
+
+The state paragraphs that stood under *State at handoff*:
+
+**Sessions 86–89** (released in v0.14.0 and installed; **not yet seen by the user**; to
+try: step 2; `HISTORY.md`): Statistics in three columns; Listening History in four columns
+with a SUMMARY card; a Keyboard Shortcuts window; a bigger logo click area; the status
+bar's buttons centred (`badb7c4`); the mini player, Ctrl+U (`62384c3`); the waveform
+taller (`6366f4b`); cover art in the song's Edit Tags window (`367b3ec`).
+
+**Released in v0.13.0 and installed:** session 85, Listening History (`1ad26d4`,
+**confirmed by the user**); session 84, Lyrics, and 83, the cover viewer's zoom; session 82,
+the UI/UX review's fixes (`d751f15`; `design/ux-review.md` *Status* has what's open). Sessions
+82–84 **not yet seen by the user**, nor sessions 75–80 (Genius, Statistics' rows, the cover
+colour, the equalizer and EQ panel): what to try is in next steps 1 and 2. The per-session
+lines that stood here are in `HISTORY.md`, *Retired from HANDOFF.md, 2026-12-03*.
