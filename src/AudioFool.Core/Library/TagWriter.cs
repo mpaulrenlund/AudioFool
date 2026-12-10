@@ -477,9 +477,7 @@ public static partial class TagWriter
             // which goes by extension, is told the format instead.
             Apply(new StreamFile(copy, null), Art.CoverCleaner.MimeTypeFor(path), applyFields, art);
 
-            using (var written = new FileStream(copy, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-                written.Flush(flushToDisk: true);
-
+            // FileSwap.Replace puts the copy on the disk before the swap.
             if (Art.CoverCleaner.SameAudio(path, copy) is { } problem)
                 throw new CopyCheckFailed(problem);
 

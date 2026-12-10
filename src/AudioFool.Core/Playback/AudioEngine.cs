@@ -57,6 +57,9 @@ public sealed class AudioEngine : IFileHolder, IDisposable
     private PlaybackState _state = PlaybackState.Stopped;
     private bool _disposed;
 
+    // Set by Silence, when the app is quitting: nothing starts the device again.
+    private volatile bool _silenced;
+
     // While a save has the playing track's file: where it was, in ticks, or -1.
     private long _releasedAtTicks = -1;
 
@@ -73,6 +76,21 @@ public sealed class AudioEngine : IFileHolder, IDisposable
     private readonly Action _notePullStart;
     private int _pullStream;
     private long _pullStartBytes = -1;
+
+    // A track end the END sync gave up waiting for _gate on (EndSyncGateWait): its
+    // stream, handled at the start of the device's next pull instead, or 0.
+    // Cleared whenever the playing stream changes.
+    private int _endPending;
+
+    /// <summary>
+    /// How long the END sync waits for <see cref="_gate"/>, at most. It runs on the
+    /// device's thread inside a pull, and a path holding the lock while it stops or
+    /// pauses the device, unplugs a stream or asks what the device holds waits for
+    /// that pull to end: waiting for the lock any longer froze both for good
+    /// (ThemeLab --window gatefreeze, 2026-12-10). Past it, the rest of the pull is
+    /// silence and the next pull handles the end.
+    /// </summary>
+    private static readonly TimeSpan EndSyncGateWait = TimeSpan.FromMilliseconds(50);
 
     // What the device has been given, so what is heard can be told from what is
     // decoded (see Heard). The fields below it are the device's thread's own,
@@ -476,7 +494,9 @@ public sealed class AudioEngine : IFileHolder, IDisposable
             {
                 Interlocked.Exchange(ref _releasedAtTicks, -1);
 
-                var unchanged = ReferenceEquals(_queue, current.Queue) && _index == current.Index && _currentStream == 0;
+                // Quitting (Silence) counts as moved on: closing waits for a save,
+                // and the song mustn't come back while it does.
+                var unchanged = !_silenced && ReferenceEquals(_queue, current.Queue) && _index == current.Index && _currentStream == 0;
                 if (!unchanged)
                 {
                     FreeStream(stream);
@@ -813,7 +833,7 @@ public sealed class AudioEngine : IFileHolder, IDisposable
     /// </summary>
     private bool PlayCore(IReadOnlyList<Track> queue, int startIndex, bool resetOrder, Skip skip)
     {
-        if (queue.Count == 0)
+        if (queue.Count == 0 || _silenced)
             return false;
 
         if (startIndex < 0 || startIndex >= queue.Count)
@@ -869,6 +889,13 @@ public sealed class AudioEngine : IFileHolder, IDisposable
         var track = queue[startIndex];
         lock (_gate)
         {
+            // Quitting since the file was opened.
+            if (_silenced)
+            {
+                FreeStream(stream);
+                return false;
+            }
+
             // Flush the device first. Its buffer still holds up to BufferSeconds of
             // the old track, already pulled from the mixer, and unplugging the old
             // stream does not take that back - so without this the old track played
@@ -947,7 +974,7 @@ public sealed class AudioEngine : IFileHolder, IDisposable
     {
         lock (_gate)
         {
-            if (_state != PlaybackState.Paused || _output is null)
+            if (_state != PlaybackState.Paused || _output is null || _silenced)
                 return;
             _output.Resume();
             Volatile.Write(ref _heardAtPause, null);
@@ -988,12 +1015,17 @@ public sealed class AudioEngine : IFileHolder, IDisposable
     /// Quitting: the device stops at once and drops what it had buffered, so the
     /// music ends with the click on X rather than once the saves at exit are done
     /// (2-3 seconds later). The state isn't touched, so nothing reacts as to a
-    /// Stop; <see cref="Dispose"/> lets go of the rest.
+    /// Stop; <see cref="Dispose"/> lets go of the rest. Nothing starts the device
+    /// again from here on: not a save handing the playing song back (closing waits
+    /// for it), not a track moving on, not Play or Resume.
     /// </summary>
     public void Silence()
     {
         lock (_gate)
+        {
+            _silenced = true;
             _output?.Stop();
+        }
     }
 
     /// <summary>Closes the device connection; the streams must be gone first (it frees the mixer). Caller holds <see cref="_gate"/>.</summary>
@@ -1131,7 +1163,19 @@ public sealed class AudioEngine : IFileHolder, IDisposable
         var generation = _heard.Generation;
         var plays = Volatile.Read(ref _plays);
 
-        lock (_gate)
+        if (!Monitor.TryEnter(_gate, EndSyncGateWait))
+        {
+            // The lock's holder is waiting for this very pull. Silence for the
+            // rest of it, as when no track follows at once; NotePullStart hands
+            // the end back here at the start of the next pull.
+            _joinFrames = FramesGivenThisPull(channel);
+            _joinTrack = null;
+            Volatile.Write(ref _endPending, channel);
+            PlaybackDiagnostics.Note("end of track: the engine was busy with the device; handled at the next pull");
+            return;
+        }
+
+        try
         {
             // A sync left over from a stream we've already replaced.
             if (channel != _currentStream)
@@ -1212,9 +1256,20 @@ public sealed class AudioEngine : IFileHolder, IDisposable
                 SetCurrentStream(0);
             }
         }
+        finally
+        {
+            Monitor.Exit(_gate);
+        }
 
-        // Off the audio thread from here on.
-        Task.Run(async () =>
+        // Off the audio thread from here on. Should it fail with nothing playing
+        // after it, stop rather than show Playing over silence.
+        void StopIfSilent()
+        {
+            if (Volatile.Read(ref _plays) == plays && Volatile.Read(ref _currentStream) == 0 && State != PlaybackState.Stopped)
+                Stop();
+        }
+
+        RunLogged("end of track", async () =>
         {
             // BASSmix does not unplug a source when it reaches its end - it just
             // stalls, contributing silence. Freeing it unplugs it for us.
@@ -1295,8 +1350,41 @@ public sealed class AudioEngine : IFileHolder, IDisposable
                 SetState(PlaybackState.Stopped);
                 Raise(PlaybackFinished);
             }
-        });
+        }, failed: StopIfSilent);
     }
+
+    /// <summary>
+    /// Runs <paramref name="work"/> on the thread pool. A fault is written to
+    /// playback.log, where it would otherwise vanish with the task, and then
+    /// <paramref name="failed"/> runs.
+    /// </summary>
+    private static void RunLogged(string what, Func<Task> work, Action? failed = null) =>
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await work();
+            }
+            catch (Exception ex)
+            {
+                PlaybackDiagnostics.Note($"{what} failed: {ex.GetType().Name}: {ex.Message}");
+                try
+                {
+                    failed?.Invoke();
+                }
+                catch (Exception again)
+                {
+                    PlaybackDiagnostics.Note($"{what}: recovering failed too: {again.GetType().Name}: {again.Message}");
+                }
+            }
+        });
+
+    private static void RunLogged(string what, Action work) =>
+        RunLogged(what, () =>
+        {
+            work();
+            return Task.CompletedTask;
+        });
 
     /// <summary>
     /// playback.log: how much of the old track the device still held when a rate
@@ -1324,6 +1412,12 @@ public sealed class AudioEngine : IFileHolder, IDisposable
         _pullStartSeconds = _pullStartBytes >= 0 ? Math.Max(0, Bass.ChannelBytes2Seconds(stream, _pullStartBytes)) : 0;
         _joinFrames = -1;
         _joinTrack = null;
+
+        // A track end the END sync couldn't take the lock for: handled now, before
+        // the mixer is read, so the next track (if any) starts with this pull.
+        var pending = Interlocked.Exchange(ref _endPending, 0);
+        if (pending != 0)
+            OnCurrentStreamEnded(0, pending, 0, IntPtr.Zero);
     }
 
     /// <summary>
@@ -1440,7 +1534,7 @@ public sealed class AudioEngine : IFileHolder, IDisposable
     /// </summary>
     private void PrefetchAfter(int currentIndex)
     {
-        Task.Run(() =>
+        RunLogged("opening the next track ahead", () =>
         {
             int target;
             string path;
@@ -1448,8 +1542,8 @@ public sealed class AudioEngine : IFileHolder, IDisposable
             lock (_gate)
             {
                 // The user skipped while we were being scheduled; the successor
-                // of this index is no longer the one we want.
-                if (_index != currentIndex)
+                // of this index is no longer the one we want. Quitting, nothing is.
+                if (_index != currentIndex || _silenced)
                     return;
 
                 target = _order.Next(currentIndex, wrap: _repeat == RepeatMode.All);
@@ -1586,6 +1680,7 @@ public sealed class AudioEngine : IFileHolder, IDisposable
     private void SetCurrentStream(int stream)
     {
         _currentStream = stream;
+        Volatile.Write(ref _endPending, 0);
 
         // Before the stream reaches the mixer (every caller adds it after this),
         // so no block of DoP is ever equalized.

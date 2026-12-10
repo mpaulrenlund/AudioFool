@@ -28,6 +28,15 @@ public partial class App : Application
                 Shutdown(1);
         };
 
+        // A fault in background work nothing waited for would otherwise vanish
+        // without a trace: it goes to playback.log instead.
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            foreach (var ex in args.Exception.InnerExceptions)
+                PlaybackDiagnostics.Note($"background task failed: {ex.GetType().Name}: {ex.Message}");
+            args.SetObserved();
+        };
+
         try
         {
             Launch(e.Args);

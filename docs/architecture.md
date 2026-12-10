@@ -133,6 +133,28 @@ They swap glyph *and* tint rather than tint alone — WPF-UI's `ArrowShuffleOff2
 weak signal next to the Primary-appearance play button. `Repeat` cycles through three
 states, so it is a `ui:Button` driving `CycleRepeatCommand`, not a `ToggleButton`.
 
+### The END sync and the engine's lock (2026-12-10)
+The END sync (`OnCurrentStreamEnded`) runs on the device's thread, inside a pull, and
+takes `_gate`. Many paths hold `_gate` while they call BASS: `PlayCore`, `Stop`, `Pause`,
+`Release` (a save, a device switch, the About loan), `Silence`, `Dispose`. Measured with
+ThemeLab `--window gatefreeze`: with the lock held across a track's end,
+`BassWasapi.Stop(true)`, `BassWasapi.Stop(false)`, `BassMix.MixerRemoveChannel` and
+`BassWasapi.GetData` (what `Heard` asks) all wait for that pull to end, and never
+return. `BassMix.ChannelGetPosition` doesn't wait. So Next, Pause, Stop or a save at the
+instant a track ended froze the app for good.
+
+The END sync now waits at most `EndSyncGateWait` (50 ms) for the lock. Past it, the
+rest of that pull is silence and `_endPending` holds the stream; `NotePullStart` hands
+the end back to the sync at the start of the next pull, before the mixer is read, so
+the next track starts with that block (paused, that is the first pull after Resume).
+Any change of the playing stream clears `_endPending`. A normal end never waits, and
+joins as before. Rule: never let the device's thread wait without a limit for a lock
+that is held around those BASS calls.
+
+`Silence()` (the click on X) sets `_silenced`, and from then on nothing starts the
+device: not a save handing the playing song back (closing waits for the save), not
+`PlayCore`, `Resume` or `PrefetchAfter` (ThemeLab `--window quitsave`).
+
 ### Tag and album art editing (session 6)
 
 `Track`/`Album` remain immutable. A write produces a new `Track` via two new copy methods

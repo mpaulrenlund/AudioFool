@@ -291,12 +291,16 @@ public sealed class AlbumArtService
             using var stream = new MemoryStream(data);
             return Decode(stream, 0);
         }
-        catch (Exception ex) when (ex is NotSupportedException or ArgumentException or FileFormatException
-                                       or OutOfMemoryException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (IsUndecodable(ex))
         {
             return null;
         }
     }
+
+    /// <summary>What WPF's decoder throws for a picture it can't read: shown as no cover.</summary>
+    private static bool IsUndecodable(Exception ex) =>
+        ex is NotSupportedException or ArgumentException or FileFormatException
+            or OutOfMemoryException or System.Runtime.InteropServices.COMException;
 
     private static BitmapSource? DecodeBytesFull(byte[]? data)
     {
@@ -316,7 +320,7 @@ public sealed class AlbumArtService
 
             return art;
         }
-        catch (Exception ex) when (ex is NotSupportedException or ArgumentException or FileFormatException)
+        catch (Exception ex) when (IsUndecodable(ex))
         {
             return null;
         }
@@ -355,7 +359,9 @@ public sealed class AlbumArtService
     /// <summary>
     /// Returns the cached load, or starts one. The <see cref="Task"/> itself is
     /// cached rather than the result, so two rows asking for the same cover while
-    /// it is still decoding share a single decode.
+    /// it is still decoding share a single decode. A load never fails: anything it
+    /// throws is logged and shown as no cover, so a cached failure can't be thrown
+    /// again at every row that asks for it.
     /// </summary>
     private Task<BitmapSource?> GetOrLoad(string key, Func<BitmapSource?> load)
     {
@@ -368,7 +374,18 @@ public sealed class AlbumArtService
                 return existing.Art;
             }
 
-            var task = Task.Run(load);
+            var task = Task.Run(() =>
+            {
+                try
+                {
+                    return load();
+                }
+                catch (Exception ex)
+                {
+                    AudioFool.Core.Playback.PlaybackDiagnostics.Note($"cover: couldn't load {key.Replace('␟', ' ')}: {ex.GetType().Name}: {ex.Message}");
+                    return null;
+                }
+            });
             var entry = new Entry { Art = task, Node = _recency.AddFirst(key) };
             _cache[key] = entry;
 
@@ -418,7 +435,7 @@ public sealed class AlbumArtService
             using var stream = new MemoryStream(data);
             return Decode(stream, decodeWidth);
         }
-        catch (Exception ex) when (ex is NotSupportedException or ArgumentException or FileFormatException)
+        catch (Exception ex) when (IsUndecodable(ex))
         {
             return null;   // Malformed embedded image; treat as "no art".
         }

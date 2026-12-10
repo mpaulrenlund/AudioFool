@@ -119,6 +119,12 @@ internal static partial class Program
         if (which == "dialogplacement")
             return RunDialogPlacement();
 
+        if (which == "quitsave")
+            return RunQuitSave();
+
+        if (which == "gatefreeze")
+            return RunGateFreeze(Arg(args, "--call") ?? "stop", Arg(args, "--at") != "mid");
+
         if (which == "placement")
         {
             var areas = AudioFool.Services.WindowPlacement.WorkAreas();

@@ -32,6 +32,13 @@ public static class FileSwap
     /// </summary>
     public static void Replace(string copy, string original)
     {
+        // The copy onto the disk before it takes the song's place: with the drive
+        // pulled or the power cut just after, the song is the old one or the new
+        // one, never a copy the disk hadn't finished writing. For every caller,
+        // whoever wrote the copy (TagLib, TagPadding, a FileStream).
+        using (var written = new FileStream(copy, FileMode.Open, FileAccess.Write, FileShare.None))
+            written.Flush(flushToDisk: true);
+
         var backup = Path.Combine(Path.GetDirectoryName(original)!,
             $"{BackupPrefix}{Guid.NewGuid():N}-{Path.GetFileName(original)}.bak");
 
@@ -67,18 +74,21 @@ public static class FileSwap
         var working = Path.Combine(Path.GetDirectoryName(path)!, $"{Prefix}write-{Guid.NewGuid():N}{WorkingSuffix}");
         try
         {
-            using (var stream = new FileStream(working, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                stream.Write(bytes);
-                stream.Flush(flushToDisk: true);
-            }
-
+            WriteNew(working, bytes);
             File.Move(working, path, overwrite: true);
         }
         finally
         {
             try { File.Delete(working); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
+    }
+
+    /// <summary>Writes <paramref name="bytes"/> as a new file <paramref name="path"/>, on the disk before it returns.</summary>
+    public static void WriteNew(string path, byte[] bytes)
+    {
+        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        stream.Write(bytes);
+        stream.Flush(flushToDisk: true);
     }
 
     /// <summary>

@@ -304,3 +304,57 @@ public sealed class LeftoverTests : IDisposable
         Assert.Equal([backup, part], result.Leftovers.Order());
     }
 }
+
+/// <summary>The swap itself (2026-12-10: the copy is flushed to the disk first, for every caller).</summary>
+public sealed class FileSwapTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "audiofool-swap-" + Guid.NewGuid().ToString("N"));
+
+    public FileSwapTests() => Directory.CreateDirectory(_folder);
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    private string Write(string name, string text)
+    {
+        var path = Path.Combine(_folder, name);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    [Fact]
+    public void The_copy_takes_the_songs_place_and_nothing_is_left_behind()
+    {
+        var song = Write("song.flac", "old");
+        var copy = Write($"{FileSwap.Prefix}save-1{FileSwap.WorkingSuffix}", "new");
+
+        FileSwap.Replace(copy, song);
+
+        Assert.Equal("new", File.ReadAllText(song));
+        Assert.Equal([song], Directory.GetFiles(_folder));
+    }
+
+    [Fact]
+    public void A_copy_still_being_written_is_refused_and_the_song_stays_as_it_was()
+    {
+        var song = Write("song.flac", "old");
+        var copy = Write($"{FileSwap.Prefix}save-1{FileSwap.WorkingSuffix}", "new");
+
+        using (new FileStream(copy, FileMode.Open, FileAccess.Write, FileShare.Read))
+            Assert.ThrowsAny<IOException>(() => FileSwap.Replace(copy, song));
+
+        Assert.Equal("old", File.ReadAllText(song));
+        Assert.False(Directory.EnumerateFiles(_folder, FileSwap.BackupPrefix + "*").Any());
+    }
+
+    [Fact]
+    public void WriteNew_writes_the_bytes_and_never_overwrites_a_file()
+    {
+        var path = Path.Combine(_folder, "cover.jpg.part");
+
+        FileSwap.WriteNew(path, [1, 2, 3]);
+
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(path));
+        Assert.Throws<IOException>(() => FileSwap.WriteNew(path, [4]));
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(path));
+    }
+}

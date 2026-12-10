@@ -131,7 +131,8 @@ public static class PngCoverConverter
             // go, nothing is written.
             var target = existing ?? Path.ChangeExtension(png, ".jpg");
             var oldBytes = existing is null ? 0 : new FileInfo(existing).Length;
-            File.WriteAllBytes(temp, jpeg);
+            // On the disk before the old files go to the bin and it takes their place.
+            FileSwap.WriteNew(temp, jpeg);
             if (existing is not null && !recycle(existing))
                 return new PngFileResult(png, PngFileOutcome.Failed, 0, $"{Path.GetFileName(existing)} couldn't go to the Recycle Bin");
 
