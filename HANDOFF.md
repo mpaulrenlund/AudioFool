@@ -1,6 +1,6 @@
 # AudioFool — session handoff
 
-Updated 2026-12-14 (session 92: YouTube comments in the Genius window). Read this alongside
+Updated 2026-12-14 (session 93: the Spotify import and a Year menu). Read this alongside
 `README.md`: the README covers *how the app works*, this covers *where things stand and
 what is open*. How-to and reference notes are in `docs/` (index at the end); read a file
 only when its line says so. What each past session changed, and why, is in
@@ -137,10 +137,12 @@ about step 1 (ask; don't re-explain), then which of 2, 3 and 4.
 
 0. **Listening History** (session 85): set up, imported and in use on the desktop and
    both phones. A newer Last.fm export only matters for plays made before a phone had
-   0.25.0 (`tools/lastfm-import`, `docs/listening-history.md`). **Session 93
-   (2026-12-14):** the Spotify history (2019 to Dec 2026) imported as device `spotify`
-   (`tools/spotify-import`), and a Year menu after All Time. Ask the user to try the menu
-   in the running app, and whether the phones cope with the 92 new month files.
+   0.25.0 (`tools/lastfm-import`, `docs/listening-history.md`). **Session 93:** the
+   Spotify history (May 2019 to Dec 2026, 64,875 listens) imported into the repository
+   as device `spotify` (`tools/spotify-import`), and a **Year** menu after All Time:
+   built, installed, committed `401e6dc`, **not yet seen by the user**. Ask them to try
+   the menu, and whether the phones cope with the 92 new month files (the phone has no
+   Year menu; not asked for).
 1. **Ask the user to try what was checked off-screen only:**
    - **Session 89:** the seekbar waveform as tall as Play/Pause; Edit Tags on one song of
      an album with different covers: Choose Image… or Search Internet…, then Save (that

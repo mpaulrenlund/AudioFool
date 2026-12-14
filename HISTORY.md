@@ -5407,6 +5407,39 @@ longer opens taller than its cards (a second fit once on screen).
   Analyze…" check, and changing the phone's "the desktop has no YouTube" comment and
   spec line. Nothing was turned down.
 
+### 2026-12-14: session 93, the Spotify history and a Year menu
+
+- **The request:** "I downloaded my spotify listening history … is it possible to import
+  this data into AudioFool for the listening history screen? If so, we'll probably need
+  a year dropdown." The export is at `D:\my_spotify_data` (Extended Streaming History:
+  nine `Streaming_History_Audio_*.json`, May 2019 to 4 Dec 2026, 75,284 song streams;
+  the Desktop copy the user first named was an empty folder).
+- **Measured first:** 81% of Spotify's plays since 7 Dec 2025 were already in the
+  Last.fm import (Spotify scrobbled to Last.fm), so importing all of it would count them
+  twice. 62–68% of the plays are songs in the library (Last.fm's was 83%).
+- **Built** (`401e6dc`): `SpotifyImport` (Core) and `tools/spotify-import`, the Last.fm
+  tool's shape: real heard time (`ms_played`), start = `ts` less `ms_played`, songs only,
+  under a second left out, a stream another device holds (same song, start within
+  5 min) left out, same-millisecond starts nudged in a fixed order. Listening History's
+  **Year** word after All Time (period-word look plus a `ChevronDown16`; tokens
+  `listeningHistory.yearChevronSize`/`yearChevronGap`, both files): the app's context
+  menu of years holding a play, newest first, ticked; a year shows that calendar year,
+  local time (`HistoryPeriods.YearRange`/`Years`, `ListeningHistoryViewModel.SelectYear`).
+- **Imported:** a dry run, then the real run into `mpaulrenlund/audiofool-listens`
+  (token from `gh auth token --user mpaulrenlund`, never printed): 64,875 listens,
+  37,780 plays, about 147,000 minutes, 92 `spotify-<month>.json` files; 2,384 streams
+  left out as already in Last.fm's. A second dry run found all 64,875 there and nothing
+  new to add.
+- **Verified:** 1,362 tests (5 new). ThemeLab `--window listening`, extended with the
+  Year word, the menu (rendered off-screen, never opened on the desktop) and 2025 chosen,
+  in Light and Dark (run by a subagent): ALL OK, looked over, nothing clipped; `empty`
+  and `local` ALL OK. Installed with `tools\ship.ps1` (hashes identical; AudioFool had
+  been closed by then). Not seen by the user yet; the phones not checked.
+- **The user's calls:** keep Last.fm's copies and leave Spotify's out (offered against
+  cutting the import off at 7 Dec 2025); the Year menu as planned; install; commit and
+  push. Incognito plays (~300) were included as offered, with no objection. Nothing was
+  turned down.
+
 ## Reference notes retired from the handoff
 
 
