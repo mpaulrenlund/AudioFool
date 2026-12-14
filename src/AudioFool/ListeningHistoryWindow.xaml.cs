@@ -31,6 +31,9 @@ public partial class ListeningHistoryWindow : FluentWindow
         Owner = owner;
         Height = Services.DialogPlacement.WorkAreaOf(owner).Height;
 
+        // The Year menu is the left click's, built fresh each time: a right-click opens nothing.
+        YearChoice.ContextMenuOpening += (_, e) => e.Handled = true;
+
         Loaded += async (_, _) =>
         {
             Services.DialogPlacement.CentreOverOwner(this, owner, ActualWidth, ActualHeight);
@@ -86,4 +89,45 @@ public partial class ListeningHistoryWindow : FluentWindow
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>
+    /// The Year word's menu: the years holding a play, newest first, the one
+    /// shown ticked, built afresh each time as the equalizer chip's is. A year
+    /// chosen shows that calendar year.
+    /// </summary>
+    private void Year_Click(object sender, RoutedEventArgs e)
+    {
+        if (BuildYearMenu() is not { } menu)
+            return;
+
+        // On the word, so the menu finds its resources through it, as the
+        // other context menus do through their owners.
+        YearChoice.ContextMenu = menu;
+        menu.IsOpen = true;
+    }
+
+    /// <summary>The Year menu, not yet open; null when no year holds a play. ThemeLab renders it.</summary>
+    public System.Windows.Controls.ContextMenu? BuildYearMenu()
+    {
+        if (_viewModel.Years.Count == 0)
+            return null;
+
+        var menu = new System.Windows.Controls.ContextMenu
+        {
+            PlacementTarget = YearChoice,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
+        foreach (var year in _viewModel.Years)
+        {
+            var item = new System.Windows.Controls.MenuItem
+            {
+                Header = year.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                IsCheckable = true,   // WPF-UI draws the tick only on a checkable item
+                IsChecked = _viewModel.ChosenYear == year,
+            };
+            item.Click += (_, _) => _viewModel.SelectYear(year);
+            menu.Items.Add(item);
+        }
+        return menu;
+    }
 }

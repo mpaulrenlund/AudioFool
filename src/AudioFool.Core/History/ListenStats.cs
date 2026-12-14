@@ -40,6 +40,21 @@ public static class HistoryPeriods
         };
     }
 
+    /// <summary>
+    /// One calendar year in <paramref name="zone"/>, as the Year menu offers
+    /// (the user's request, 2026-12-14, with the Spotify history going back to 2019).
+    /// </summary>
+    public static (DateTimeOffset From, DateTimeOffset To) YearRange(int year, TimeZoneInfo zone) =>
+        (NewYear(year, zone), NewYear(year + 1, zone));
+
+    /// <summary>The calendar years in <paramref name="zone"/> that hold a play, newest first: the Year menu's list.</summary>
+    public static IReadOnlyList<int> Years(IEnumerable<Listen> listens, TimeZoneInfo zone) =>
+        [.. listens
+            .Where(l => l.IsPlay)
+            .Select(l => TimeZoneInfo.ConvertTime(l.StartedAt, zone).Year)
+            .Distinct()
+            .OrderDescending()];
+
     private static DateTimeOffset NewYear(int year, TimeZoneInfo zone)
     {
         var midnight = new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);

@@ -313,6 +313,54 @@ internal static partial class Program
         CheckSummary("Last Year");
         Render(Path.ChangeExtension(outPath, null) + "-lastyear.png");
 
+        // The Year word and its menu (2026-12-14): after All Time, the years
+        // holding a play, newest first; a year shows that calendar year, the
+        // period words all unchosen, until one is chosen again.
+        var yearWord = (Button)dialog.FindName("YearChoice");
+        var allTime = radios[5];
+        var yearAt = yearWord.TranslatePoint(new Point(0, 0), root);
+        var allTimeAt = allTime.TranslatePoint(new Point(0, 0), root);
+        Console.WriteLine($"  year word '{history.YearLabel}' at {yearAt.X:0},{yearAt.Y:0} w {yearWord.ActualWidth:0} h {yearWord.ActualHeight:0}; All Time at {allTimeAt.X:0},{allTimeAt.Y:0} h {allTime.ActualHeight:0}");
+        Check(history.YearLabel == "Year" && !history.IsYearChosen && yearAt.X > allTimeAt.X + allTime.ActualWidth
+              && Math.Abs(yearAt.Y + yearWord.ActualHeight / 2 - (allTimeAt.Y + allTime.ActualHeight / 2)) < 1.5,
+            "the Year word follows All Time on its line");
+        Check(history.Years.SequenceEqual([2026, 2025]), $"years [{string.Join(", ", history.Years)}]");
+
+        var menu = dialog.BuildYearMenu()!;
+        var items = menu.Items.OfType<MenuItem>().ToList();
+        Check(items.Select(i => (string)i.Header).SequenceEqual(["2026", "2025"]) && items.All(i => i.IsCheckable && !i.IsChecked),
+            "the menu: 2026, 2025, none ticked");
+
+        items[1].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, items[1]));
+        Settle(200);
+        Check(history.IsYearChosen && history.YearLabel == "2025" && history.ChosenYear == 2025 && radios.All(r => r.IsChecked != true),
+            "2025 chosen: the word reads 2025, no period word chosen");
+        Check(history.Tiles[1].Value == "20" && history.Tiles[0].Value == "60" && history.TopArtists.Count == 4,
+            $"2025: {history.Tiles[1].Value} plays, {history.Tiles[0].Value} min, {history.TopArtists.Count} artists (as Last Year)");
+        Check(radios.Select(r => r.ActualWidth).SequenceEqual(widths), "the period words keep their widths");
+        CheckSummary("2025");
+        Render(Path.ChangeExtension(outPath, null) + "-year.png");
+
+        var ticked = dialog.BuildYearMenu()!.Items.OfType<MenuItem>().ToList();
+        Check(!ticked[0].IsChecked && ticked[1].IsChecked, "the menu ticks 2025");
+        // The menu itself, drawn off-screen as its own element (never opened on the desktop).
+        var menuRoot = (ContextMenu)ticked[0].Parent;
+        menuRoot.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        menuRoot.Arrange(new Rect(menuRoot.DesiredSize));
+        menuRoot.UpdateLayout();
+        Settle(200);
+        Save(menuRoot, Path.ChangeExtension(outPath, null) + "-yearmenu.png", Math.Ceiling(menuRoot.DesiredSize.Width), Math.Ceiling(menuRoot.DesiredSize.Height), scale);
+        Console.WriteLine($"  rendered year menu {menuRoot.DesiredSize.Width:0}x{menuRoot.DesiredSize.Height:0}");
+
+        history.SelectYear(2026);
+        Settle(200);
+        Check(history.YearLabel == "2026" && history.Tiles[1].Value == "56", "2026: this year's plays");
+        radios[3].IsChecked = true;   // Year to Date, chosen before the year: a click on it leaves the year
+        Settle(200);
+        Check(!history.IsYearChosen && history.YearLabel == "Year" && history.ChosenYear is null && radios[3].IsChecked == true
+              && history.Tiles[1].Value == "56",
+            "Year to Date again: the word reads Year, the year left");
+
         radios[1].IsChecked = true;
         Settle(200);
         Check(history.Tiles[1].Value == "56", "Last Month: this week's plays");

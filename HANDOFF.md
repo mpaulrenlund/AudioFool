@@ -137,7 +137,10 @@ about step 1 (ask; don't re-explain), then which of 2, 3 and 4.
 
 0. **Listening History** (session 85): set up, imported and in use on the desktop and
    both phones. A newer Last.fm export only matters for plays made before a phone had
-   0.25.0 (`tools/lastfm-import`, `docs/listening-history.md`).
+   0.25.0 (`tools/lastfm-import`, `docs/listening-history.md`). **Session 93
+   (2026-12-14):** the Spotify history (2019 to Dec 2026) imported as device `spotify`
+   (`tools/spotify-import`), and a Year menu after All Time. Ask the user to try the menu
+   in the running app, and whether the phones cope with the 92 new month files.
 1. **Ask the user to try what was checked off-screen only:**
    - **Session 89:** the seekbar waveform as tall as Play/Pause; Edit Tags on one song of
      an album with different covers: Choose Image… or Search Internet…, then Save (that

@@ -21,7 +21,8 @@ AudioFool-Android: **keep the two in step with it.**
 - **Minutes** count every listen's heard time, plays or not.
 - **Periods**: Last Week, Last Month, Last 3 Months are the last 7, 30 and 90 days.
   Year to Date starts at midnight on 1 January, local time. Last Year is the previous
-  calendar year, local time. All Time has no start.
+  calendar year, local time. All Time has no start. A year from the desktop's Year menu
+  (2026-12-14) is that calendar year, local time; the menu lists the years holding a play.
 - Top lists group names loosely (`ListeningMatch.Key`: case, accents, punctuation and
   "&"/"and" don't count) and show the spelling of the latest listen. An album groups on
   album artist (the artist when blank) and album; a song on artist and title.
@@ -81,6 +82,33 @@ by `tools/lastfm-import` (`LastFmImport` in Core):
   of merging (used once, to fix the first import's merged pairs).
 
 The phone app treats `lastfm` files like any other device's.
+
+## Imported from Spotify (device `spotify`)
+
+The user's Spotify Extended Streaming History (2026-12-14: May 2019 to 4 Dec 2026, nine
+`Streaming_History_Audio_*.json` files, 75,284 song streams) is in the repository as
+`spotify-<yyyy-MM>.json`, imported by `tools/spotify-import` (`SpotifyImport` in Core):
+
+- Spotify kept the time heard, so a stream is a listen under the rules above:
+  `heardMs` = `ms_played`, a play needs a minute, under a second isn't recorded (8,025
+  streams). `at` is Spotify's `ts` (when the stream **ended**) less `ms_played`.
+  `lengthMs` is the library's length when it holds the song, else 0. `albumArtist` is
+  blank (Spotify's `master_metadata_album_artist_name` is the track's artist).
+- Only songs: podcasts, audiobooks and the `Streaming_History_Video_*` files are left
+  out. Only the names, `ts` and `ms_played` are read; the export's IP addresses,
+  countries and devices are not copied.
+- A stream another device already holds (same song, start within 5 minutes) is left
+  out: Spotify scrobbled to Last.fm from December 2025, so 2,384 of its streams are
+  already in as `lastfm` listens, kept with their estimated minutes (the user's call,
+  2026-12-14). Streams starting on one millisecond move on a millisecond each, in a
+  fixed order, so a re-import gives the same listens and merges to nothing new.
+- `spotify-import --dir <export folder> --repo <owner/name>` with the token in
+  `AF_GITHUB_TOKEN` (`--dry-run` first). The first import: 64,875 listens, 37,780
+  plays, about 147,000 minutes, 92 month files.
+
+Listening History's **Year** word (after All Time) opens a menu of the calendar years
+holding a play, newest first (`HistoryPeriods.Years`, `YearRange`; local time, as Last
+Year).
 
 ## The sync
 

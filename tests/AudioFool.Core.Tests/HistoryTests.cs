@@ -483,6 +483,110 @@ public class HistoryTests : IDisposable
         Assert.Equal(["Crucified", "Deathwish"], listens.Select(l => l.Title).Order());
     }
 
+    // ---- The Spotify import ----
+
+    [Fact]
+    public void A_spotify_export_gives_its_songs_and_leaves_out_podcasts()
+    {
+        const string json = """
+            [
+              {"ts": "2023-05-06T15:12:00Z", "platform": "android", "ms_played": 200000, "ip_addr": "10.0.0.1",
+               "master_metadata_track_name": "Windowpane", "master_metadata_album_artist_name": "Opeth",
+               "master_metadata_album_album_name": "Damnation", "episode_name": null},
+              {"ts": "2023-05-06T16:00:00Z", "ms_played": 900000, "master_metadata_track_name": null,
+               "master_metadata_album_artist_name": null, "episode_name": "A podcast", "episode_show_name": "Show"},
+              {"ts": "2023-05-06T17:00:00Z", "ms_played": 5000, "master_metadata_track_name": "Hope Leaves",
+               "master_metadata_album_artist_name": "Opeth", "master_metadata_album_album_name": null}
+            ]
+            """;
+
+        var streams = SpotifyImport.ParseJson(json);
+
+        Assert.Equal(2, streams.Count);
+        Assert.Equal(new SpotifyStream(new DateTimeOffset(2023, 5, 6, 15, 12, 0, TimeSpan.Zero), 200_000, "Opeth", "Damnation", "Windowpane"), streams[0]);
+        Assert.Equal("", streams[1].Album);
+        Assert.Throws<FormatException>(() => SpotifyImport.ParseJson("""{"ts": "2023-05-06T15:12:00Z"}"""));
+    }
+
+    [Fact]
+    public void A_stream_starts_its_time_played_before_it_ended_and_keeps_that_time_as_heard()
+    {
+        var ended = new DateTimeOffset(2023, 5, 6, 15, 12, 0, TimeSpan.Zero);
+        var listens = SpotifyImport.ToListens(
+        [
+            new SpotifyStream(ended, 200_000, "Opeth", "Damnation", "Windowpane"),
+            new SpotifyStream(ended.AddHours(1), 30_000, "Northlane", "Anemoia", "Clarity"),
+            new SpotifyStream(ended.AddHours(2), 400, "Northlane", "Anemoia", "Eclipse"), // under a second
+        ], [Song("Windowpane", seconds: 463)], own: []);
+
+        Assert.Equal(2, listens.Count);
+        var known = listens[0];
+        Assert.Equal(SpotifyImport.Device, known.Device);
+        Assert.Equal(Ms(ended) - 200_000, known.At);
+        Assert.Equal(200_000, known.HeardMs);
+        Assert.Equal(463_000, known.LengthMs);   // the library's length
+        Assert.Equal("", known.AlbumArtist);
+        Assert.True(known.IsPlay);
+
+        Assert.Equal(0, listens[1].LengthMs);    // not in the library
+        Assert.False(listens[1].IsPlay);         // a skip: minutes only
+    }
+
+    [Fact]
+    public void Streams_starting_on_one_millisecond_are_each_kept_in_the_same_order_every_time()
+    {
+        var ended = new DateTimeOffset(2023, 5, 6, 15, 12, 0, TimeSpan.Zero);
+        var a = new SpotifyStream(ended, 3_000, "Opeth", "Damnation", "Windowpane");
+        var b = new SpotifyStream(ended, 3_000, "Opeth", "Damnation", "Hope Leaves");
+
+        var one = SpotifyImport.ToListens([a, b], [], own: []);
+        var two = SpotifyImport.ToListens([b, a], [], own: []);
+
+        Assert.Equal(one, two);
+        Assert.Equal([Ms(ended) - 3_000, Ms(ended) - 2_999], one.Select(l => l.At));
+    }
+
+    [Fact]
+    public void A_stream_another_device_holds_is_left_out_but_an_earlier_spotify_import_is_not()
+    {
+        var start = Ms(T0);
+        Listen[] own =
+        [
+            L(start + 120_000, 249_000, title: "NEED2FEEL", artist: "Northlane", device: LastFmImport.Device), // two minutes off: the same play
+            L(start + 2_000_000, 249_000, title: "Crucified", artist: "Northlane", device: LastFmImport.Device),
+            L(start, 249_000, title: "Deathwish", artist: "Northlane", device: SpotifyImport.Device),
+        ];
+
+        var listens = SpotifyImport.ToListens(
+        [
+            new SpotifyStream(T0.AddMilliseconds(249_000), 249_000, "Northlane", "Anemoia", "Need2Feel"),
+            new SpotifyStream(T0.AddMilliseconds(249_000), 249_000, "Northlane", "Anemoia", "Crucified"),
+            new SpotifyStream(T0.AddMilliseconds(249_000), 249_000, "Northlane", "Anemoia", "Deathwish"),
+        ], [], own);
+
+        Assert.Equal(["Crucified", "Deathwish"], listens.Select(l => l.Title).Order());
+    }
+
+    [Fact]
+    public void A_year_is_a_calendar_year_in_the_local_zone_and_the_menu_lists_years_with_a_play()
+    {
+        var zone = TimeZoneInfo.CreateCustomTimeZone("UTC-5", TimeSpan.FromHours(-5), "UTC-5", "UTC-5");
+
+        var (from, to) = HistoryPeriods.YearRange(2023, zone);
+        Assert.Equal(new DateTimeOffset(2023, 1, 1, 0, 0, 0, TimeSpan.FromHours(-5)), from);
+        Assert.Equal(new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.FromHours(-5)), to);
+
+        var years = HistoryPeriods.Years(
+        [
+            L(Ms(new DateTimeOffset(2024, 1, 1, 3, 0, 0, TimeSpan.Zero)), 200_000),   // still 2023 there
+            L(Ms(new DateTimeOffset(2019, 6, 1, 0, 0, 0, TimeSpan.Zero)), 200_000),
+            L(Ms(new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero)), 200_000),
+            L(Ms(new DateTimeOffset(2021, 6, 1, 0, 0, 0, TimeSpan.Zero)), 5_000),     // a skip only: no play that year
+        ], zone);
+
+        Assert.Equal([2025, 2023, 2019], years);
+    }
+
     // ---- The recorder ----
 
     [Fact]

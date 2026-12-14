@@ -52,6 +52,7 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
     private int _coverRequest;
     private IReadOnlyList<Listen> _listens = [];
     private HistoryPeriod _period = FirstPeriod;
+    private int? _year;
     private bool _closed;
 
     /// <param name="library">What the rows are matched against: the ticked folders' songs.</param>
@@ -72,6 +73,23 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
     public string Title => "Listening History";
 
     public IReadOnlyList<PeriodChoice> Periods { get; }
+
+    /// <summary>The Year menu's years: those holding a play, newest first.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<int> _years = [];
+
+    /// <summary>The Year word: "Year", or the year chosen from its menu.</summary>
+    [ObservableProperty]
+    private string _yearLabel = YearWord;
+
+    /// <summary>True while a year from the Year menu is shown, in place of a period word.</summary>
+    [ObservableProperty]
+    private bool _isYearChosen;
+
+    public const string YearWord = "Year";
+
+    /// <summary>The year shown, or null when a period word is.</summary>
+    public int? ChosenYear => _year;
 
     /// <summary>True once the library is matched and the first period shown.</summary>
     [ObservableProperty]
@@ -129,6 +147,7 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
     public async Task LoadAsync()
     {
         _listens = _log.All();
+        Years = HistoryPeriods.Years(_listens, _clock.LocalTimeZone);
         _match = await Task.Run(() => new ListeningMatch(_library));
         if (_closed)
             return;
@@ -148,16 +167,38 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
             return;
 
         _listens = _log.All();
+        Years = HistoryPeriods.Years(_listens, _clock.LocalTimeZone);
         Show();
         SyncText = SyncLine();
     }
 
     internal void SelectPeriod(HistoryPeriod period)
     {
-        if (period == _period)
+        if (period == _period && _year is null)
             return;
 
         _period = period;
+        _year = null;
+        YearLabel = YearWord;
+        IsYearChosen = false;
+        if (IsLoaded)
+            Show();
+    }
+
+    /// <summary>
+    /// Shows one calendar year, from the Year menu (the user's request,
+    /// 2026-12-14). The period words all go unchosen; choosing one again leaves the year.
+    /// </summary>
+    public void SelectYear(int year)
+    {
+        if (_year == year)
+            return;
+
+        _year = year;
+        YearLabel = year.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        IsYearChosen = true;
+        foreach (var choice in Periods)
+            choice.IsSelected = false;
         if (IsLoaded)
             Show();
     }
@@ -165,7 +206,9 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
     private void Show()
     {
         var now = _clock.GetUtcNow();
-        var (from, to) = HistoryPeriods.Range(_period, now, _clock.LocalTimeZone);
+        var (from, to) = _year is { } year
+            ? HistoryPeriods.YearRange(year, _clock.LocalTimeZone)
+            : HistoryPeriods.Range(_period, now, _clock.LocalTimeZone);
         var summary = ListenStats.Summarize(_listens, from, to, TopCount);
 
         var t = summary.Totals;
@@ -181,7 +224,7 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
         TopArtists = TopRows(summary.Artists, e => (ListeningKind.Artist, _match.Artist(e.Name)));
         TopAlbums = TopRows(summary.Albums, e => (ListeningKind.Album, _match.Album(e.Artist ?? "", e.Name)));
         TopTracks = TopRows(summary.Songs, e => (ListeningKind.Song, _match.Song(e.Artist ?? "", e.Name)));
-        TopEmptyText = EmptyText(_period);
+        TopEmptyText = _year is { } y ? $"Nothing played in {y}." : EmptyText(_period);
 
         SummaryArtists = [.. summary.Artists.Take(SummaryCount).Select((e, i) => new SummaryLine(i + 1, e.Name))];
         SummaryTracks = [.. summary.Songs.Take(SummaryCount).Select((e, i) => new SummaryLine(i + 1, e.Name))];

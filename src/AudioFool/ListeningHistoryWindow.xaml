@@ -193,6 +193,49 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!--
+            The Year word after the period words (the user's request, 2026-12-14,
+            with the Spotify history back to 2019): their look, a chevron after it,
+            and a click opens a menu of the years holding a play (the app's
+            context menu, ticked on the year shown). Chosen, it reads the year
+            and takes the chosen word's look.
+        -->
+        <Style x:Key="YearButton" TargetType="Button">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <Grid>
+                                <TextBlock Text="{Binding YearLabel}" Style="{DynamicResource type.songTitle}"
+                                           FontWeight="{DynamicResource dialog.emphasisWeight.fontWeight}"
+                                           Visibility="Hidden" />
+                                <TextBlock x:Name="Word" Text="{Binding YearLabel}" Style="{DynamicResource type.songTitle}"
+                                           Foreground="{DynamicResource color.text.muted}" />
+                            </Grid>
+                            <ui:SymbolIcon x:Name="Chevron" Symbol="ChevronDown16" VerticalAlignment="Center"
+                                           FontSize="{theme:Token listeningHistory.yearChevronSize}"
+                                           Margin="{theme:Thickness Left=listeningHistory.yearChevronGap}"
+                                           Foreground="{DynamicResource color.text.muted}" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Word" Property="Foreground" Value="{DynamicResource color.text.primary}" />
+                                <Setter TargetName="Chevron" Property="Foreground" Value="{DynamicResource color.text.primary}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsYearChosen}" Value="True">
+                                <Setter TargetName="Word" Property="Foreground" Value="{DynamicResource color.text.heading}" />
+                                <Setter TargetName="Word" Property="FontWeight" Value="{DynamicResource dialog.emphasisWeight.fontWeight}" />
+                                <Setter TargetName="Chevron" Property="Foreground" Value="{DynamicResource color.text.heading}" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </ui:FluentWindow.Resources>
 
     <Grid Background="{DynamicResource color.window.bg}">
@@ -239,9 +282,10 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <!-- The period the tiles and the three top lists cover (the tiles since 2026-12-02). -->
-                    <ItemsControl x:Name="PeriodSwitch" ItemsSource="{Binding Periods}" Focusable="False"
-                                  Margin="{theme:Thickness Bottom=statistics.sectionGap}">
+                    <!-- The period the tiles and the three top lists cover (the tiles since 2026-12-02),
+                         then the Year word and its menu (2026-12-14). -->
+                    <StackPanel Orientation="Horizontal" Margin="{theme:Thickness Bottom=statistics.sectionGap}">
+                    <ItemsControl x:Name="PeriodSwitch" ItemsSource="{Binding Periods}" Focusable="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel Orientation="Horizontal" />
@@ -255,6 +299,10 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <Button x:Name="YearChoice" Style="{StaticResource YearButton}" Click="Year_Click"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="{Binding YearLabel}" />
+                    </StackPanel>
 
                     <!-- Four columns (the user's call, 2026-12-03): artists, albums,
                          tracks, recent plays. -->
