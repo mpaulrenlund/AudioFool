@@ -5380,6 +5380,33 @@ longer opens taller than its cards (a second fit once on screen).
   Installed with `tools\ship.ps1` (19 files, hashes identical; AudioFool wasn't
   running); committed and pushed.
 
+### 2026-12-14: session 92, YouTube comments in the Genius window
+
+- **The request:** "In the Android version of AudioFool, on the Genius screen, we
+  appended the top 20 highest liked comments from the official YouTube music video of
+  the song. Can we replicate that feature here?" The plan (the phone's behaviour as it
+  is, a key window under Settings, the key encrypted in settings.json) was approved as
+  offered.
+- **Built** (`e0d6cee`): YOUTUBE COMMENTS last in the Genius window, only when Genius's
+  page links a video (`youtube_url`, else `media`); YouTube's 100 top comments
+  (`commentThreads`, `order=relevance`), the 20 most-liked shown, kept per video for the
+  run; lines for no key (**Add a Key…**), loading, none, comments off, a refused key
+  (**Change the Key…**) and no network (**Try again**); **Open on YouTube**.
+  **Settings › YouTube…** (`YouTubeKeyWindow`, History Sync's parts): checks the key's
+  shape, then YouTube once (`i18nLanguages`), keeps it only if taken (a used-up key
+  counts), `AppSettings.YouTubeApiKey` DPAPI-encrypted, sent only in the
+  `X-Goog-Api-Key` header; **Remove Key**. Core in `AudioFool.Core/YouTube/`, ported
+  from the phone's `core/.../youtube/` with its tests. No new tokens or colours.
+- **Verified:** 1,357 tests (47 new). ThemeLab `--window genius`, extended over a
+  made-up YouTube, in Light and Dark (run by a subagent): every new state rendered and
+  looked over, all new checks OK after fixing three wrong checks in the test itself.
+  Installed with `tools\ship.ps1` (19 files, hashes identical; AudioFool wasn't
+  running). The user tried it with their key: "It works." Committed and pushed.
+- **The user's calls:** approved the plan as offered; install; commit and push. Not
+  taken up (offered, no answer): fixing ThemeLab's stale "Genius… sits just under
+  Analyze…" check, and changing the phone's "the desktop has no YouTube" comment and
+  spec line. Nothing was turned down.
+
 ## Reference notes retired from the handoff
 
 

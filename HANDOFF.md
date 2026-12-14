@@ -1,7 +1,6 @@
 # AudioFool — session handoff
 
-Updated 2026-12-10 (session 90: the cleanup review and four fixes; session 91: the
-user's confirmations). Read this alongside
+Updated 2026-12-14 (session 92: YouTube comments in the Genius window). Read this alongside
 `README.md`: the README covers *how the app works*, this covers *where things stand and
 what is open*. How-to and reference notes are in `docs/` (index at the end); read a file
 only when its line says so. What each past session changed, and why, is in
@@ -64,7 +63,12 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
   `ScanOnStartup`, the one warning, one HttpClient setup `AppHttp`, failed saves logged,
   the flaky-test fix): `docs/cleanup-review.md`, top. Build 0 warnings. Installed
   (19 files, hashes identical); nothing in it shows on screen.
-- **1,310 tests** pass. **Last release: v0.14.1** (2026-12-08, tag on `563ce68`): the
+- **Session 92 (2026-12-14):** the phone's YOUTUBE COMMENTS, ported to the Genius
+  window (the 20 most-liked on the video Genius links), with **Settings › YouTube…** for
+  the user's own YouTube Data API key (DPAPI-encrypted, as History Sync's token).
+  Built, installed, committed `e0d6cee`, pushed, **confirmed by the user** ("It works").
+  Not in a release yet. Details: `design/progress.md`, README *Genius*.
+- **1,357 tests** pass. **Last release: v0.14.1** (2026-12-08, tag on `563ce68`): the
   in-app update's fix (every assembly loaded before the swap). v0.14.0 (`6db23ad`) had
   the mini player, cover art for a single song, Keyboard Shortcuts window, Listening
   History's and Statistics' new columns (sessions 86–89).
@@ -155,6 +159,11 @@ about step 1 (ask; don't re-explain), then which of 2, 3 and 4.
      `docs/cleanup-review.md` §5.
    - Unverified, ask before chasing: tracker modules are played without BASS's Prescan,
      which may mean no seeking in them (`docs/cleanup-review.md` §1).
+   - ThemeLab `--window genius` has one stale check, "Genius… sits just under
+     Analyze…": the song menu has had Edit Tags… between them since Lyrics
+     (2026-11-30). A one-line fix, offered in session 92, not taken up yet.
+   - The phone's `core/.../youtube/YouTube.kt` comment and `design/android-spec.md`
+     §5.2 still say "the desktop has no YouTube"; left for the user to decide.
    - A folder added during a scan is skipped by that scan (F5 or the next start reads
      it); small, left out on purpose.
    - **Ideas offered in session 66, not picked yet:** Windows' own media controls (SMTC:
