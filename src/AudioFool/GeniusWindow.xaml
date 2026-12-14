@@ -18,7 +18,8 @@
         panels, rows and text styles, restated as Listening History restates
         them, in one column: the song's own header, then ABOUT, QUESTIONS &
         ANSWERS, ANNOTATIONS, CREDITS, CONNECTIONS and COMMENTS, each shown only
-        when Genius has something for it. No new colours.
+        when Genius has something for it. Last, YOUTUBE COMMENTS (2026-12-14, as
+        the phone's), when Genius links a YouTube video. No new colours.
     -->
     <ui:FluentWindow.Resources>
         <Style TargetType="Hyperlink" BasedOn="{StaticResource theme.link}" />
@@ -297,6 +298,48 @@
                                    Margin="{theme:Thickness Top=genius.entryGap}"
                                    Visibility="{Binding HasMoreComments, Converter={StaticResource BoolToVisibility}}">
                             <Hyperlink x:Name="MoreCommentsLink" Click="MoreComments_Click"><Run Text="{Binding MoreCommentsText, Mode=OneWay}" /></Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
+                </HeaderedContentControl>
+
+                <!--
+                    The video Genius links for the song: its 20 most-liked comments,
+                    drawn as COMMENTS, "Top 20" on the right. In their place, the
+                    message line's look: no key (a link to Settings › YouTube…),
+                    loading, none, or why not with the reason and a link.
+                -->
+                <HeaderedContentControl x:Name="YouTubeSection" Style="{StaticResource Section}"
+                                        Visibility="{Binding HasYouTube, Converter={StaticResource BoolToVisibility}}">
+                    <HeaderedContentControl.Header>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="YOUTUBE COMMENTS" Style="{StaticResource SectionHeader}" />
+                            <TextBlock Grid.Column="1" Text="{Binding YouTubeCount}" Style="{DynamicResource type.timeLabel}"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </HeaderedContentControl.Header>
+                    <StackPanel Style="{StaticResource SectionBody}">
+                        <StackPanel Margin="{theme:Thickness Bottom=genius.entryGap}"
+                                    Visibility="{Binding ShowsYouTubeNote, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock x:Name="YouTubeNoteText" Text="{Binding YouTubeNote}" Style="{StaticResource Body}"
+                                       Foreground="{DynamicResource color.text.heading}"
+                                       FontWeight="{DynamicResource dialog.emphasisWeight.fontWeight}" />
+                            <TextBlock Text="{Binding YouTubeNoteDetail}" Style="{StaticResource Body}"
+                                       Margin="{theme:Thickness Top=statistics.detailGap}"
+                                       Visibility="{Binding YouTubeNoteDetail, Converter={StaticResource NullToCollapsed}}" />
+                            <TextBlock Style="{StaticResource Body}"
+                                       Margin="{theme:Thickness Top=statistics.detailGap}"
+                                       Visibility="{Binding HasYouTubeAction, Converter={StaticResource BoolToVisibility}}">
+                                <Hyperlink x:Name="YouTubeActionLink" Click="YouTubeAction_Click"><Run Text="{Binding YouTubeActionText, Mode=OneWay}" /></Hyperlink>
+                            </TextBlock>
+                        </StackPanel>
+                        <ItemsControl x:Name="YouTubeList" ItemsSource="{Binding YouTubeComments}" ItemTemplate="{StaticResource EntryTemplate}" Focusable="False"
+                                      Visibility="{Binding HasYouTubeComments, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Style="{StaticResource Body}">
+                            <Hyperlink x:Name="OpenYouTubeLink" Click="OpenYouTube_Click">Open on YouTube</Hyperlink>
                         </TextBlock>
                     </StackPanel>
                 </HeaderedContentControl>

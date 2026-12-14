@@ -77,7 +77,23 @@ public static class GeniusJson
             }
         }
 
-        return new GeniusSong(hit.Id, hit.Title, hit.Artist, hit.Url, about, album, released, credits, connections);
+        return new GeniusSong(hit.Id, hit.Title, hit.Artist, hit.Url, about, album, released, credits, connections, YouTubeUrl(song));
+    }
+
+    /// <summary>
+    /// The video Genius links for the song: <c>youtube_url</c>, else the YouTube entry
+    /// of <c>media</c> (both seen on the live site, 2026-12-09, when the phone read them).
+    /// </summary>
+    public static string? YouTubeUrl(JsonElement song)
+    {
+        if (Text(song, "youtube_url") is { } url)
+            return url;
+        if (!song.TryGetProperty("media", out var media) || media.ValueKind != JsonValueKind.Array)
+            return null;
+        return media.EnumerateArray()
+            .Where(m => m.ValueKind == JsonValueKind.Object && Text(m, "provider") == "youtube")
+            .Select(m => Text(m, "url"))
+            .FirstOrDefault(u => u is not null);
     }
 
     /// <summary>

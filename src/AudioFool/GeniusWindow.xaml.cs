@@ -22,10 +22,16 @@ namespace AudioFool;
 public partial class GeniusWindow : FluentWindow
 {
     private readonly GeniusViewModel _viewModel;
+    private readonly Func<Window, bool>? _editYouTubeKey;
 
-    public GeniusWindow(GeniusViewModel viewModel, Window owner)
+    /// <param name="editYouTubeKey">
+    /// Opens Settings › YouTube… over the given window; true when a key was saved or
+    /// removed there. Null: the YOUTUBE COMMENTS line's Settings link does nothing.
+    /// </param>
+    public GeniusWindow(GeniusViewModel viewModel, Window owner, Func<Window, bool>? editYouTubeKey = null)
     {
         _viewModel = viewModel;
+        _editYouTubeKey = editYouTubeKey;
         DataContext = viewModel;
 
         InitializeComponent();
@@ -43,6 +49,9 @@ public partial class GeniusWindow : FluentWindow
         Scroller.ScrollToTop();
         return _viewModel.ShowAsync(track);
     }
+
+    /// <summary>The YouTube comments again, after a key was saved or removed in Settings › YouTube….</summary>
+    public Task RefreshYouTubeAsync() => _viewModel.RefreshYouTubeAsync();
 
     protected override void OnClosed(EventArgs e)
     {
@@ -65,6 +74,26 @@ public partial class GeniusWindow : FluentWindow
     {
         if (_viewModel.PageUrl is { } url)
             LinkedText.Open(url);
+    }
+
+    private void OpenYouTube_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.YouTubeUrl is { } url)
+            LinkedText.Open(url);
+    }
+
+    /// <summary>The link under YOUTUBE COMMENTS' line: Settings › YouTube…, then the comments again if the key changed; or Try again.</summary>
+    private async void YouTubeAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.YouTubeActionOpensSettings)
+        {
+            if (_editYouTubeKey?.Invoke(this) == true)
+                await _viewModel.RefreshYouTubeAsync();
+        }
+        else
+        {
+            await _viewModel.RefreshYouTubeAsync();
+        }
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

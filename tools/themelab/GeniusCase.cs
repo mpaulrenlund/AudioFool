@@ -12,6 +12,7 @@ using System.Windows.Threading;
 using AudioFool;
 using AudioFool.Core.Genius;
 using AudioFool.Core.Models;
+using AudioFool.Core.YouTube;
 using AudioFool.Formatting;
 using AudioFool.ViewModels;
 
@@ -26,7 +27,10 @@ namespace ThemeLab;
 /// credits (-sparse), an empty page (-empty), the comments missing (-missing),
 /// a song with no title (-notitle), no network (-offline) and an answer that
 /// never comes (-loading). Also Ctrl+G and the song menu's item, and the
-/// links found in text. "ALL OK".
+/// links found in text. YOUTUBE COMMENTS (2026-12-14) over a made-up YouTube:
+/// the 20 most-liked in the full page, no key (-ytnokey), comments off (-ytoff),
+/// a key turned down (-ytkey), no network (-ytfailed) and Try again, fewer than
+/// 20 (-ytfew), and a key added through the line's link. "ALL OK".
 /// </summary>
 internal static partial class Program
 {
@@ -43,10 +47,21 @@ internal static partial class Program
 
         var fake = new FakeGenius();
         var lookup = new GeniusLookup(new GeniusClient(new HttpClient(fake)));
+        var tube = new FakeYouTube();
+        const string ytKey = "AIza" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6-_q";
+        string? savedKey = ytKey;
+        var keyWindowOpened = 0;
         var cover = MakeCover();
         var withArt = true;
-        using var model = new GeniusViewModel(lookup, _ => Task.FromResult<BitmapSource?>(withArt ? cover : null));
-        var dialog = new GeniusWindow(model, main);
+        using var model = new GeniusViewModel(lookup, _ => Task.FromResult<BitmapSource?>(withArt ? cover : null),
+            new YouTubeLookup(new YouTubeClient(new HttpClient(tube))), () => savedKey);
+        var dialog = new GeniusWindow(model, main, _ =>
+        {
+            // Settings › YouTube…, as if a key were pasted and saved there.
+            keyWindowOpened++;
+            savedKey = ytKey;
+            return true;
+        });
         var basePath = Path.ChangeExtension(outPath, null);
 
         void Wait(Task task)
@@ -75,7 +90,7 @@ internal static partial class Program
         bool Shown(FrameworkElement root, string name) =>
             root.FindName(name) is UIElement e ? e.Visibility == Visibility.Visible : Descendants<FrameworkElement>(root).First(x => x.Name == name).Visibility == Visibility.Visible;
 
-        string[] sections = ["AboutSection", "AnswersSection", "AnnotationsSection", "CreditsSection", "ConnectionsSection", "CommentsSection"];
+        string[] sections = ["AboutSection", "AnswersSection", "AnnotationsSection", "CreditsSection", "ConnectionsSection", "CommentsSection", "YouTubeSection"];
         string ShownSections(FrameworkElement root) => string.Join(",", sections.Where(s => Shown(root, s)));
 
         // ------------------------------------------------ Ctrl+G and the menu
@@ -104,7 +119,17 @@ internal static partial class Program
         Console.WriteLine($"  full: title '{model.Title}', message '{model.Message}', sections {ShownSections(root)}");
         Check(model.Title == "Made-Up Song (2011 Remaster) · Genius", "window title is the song · Genius");
         Check(model.Message is null && model.HasPage && model.PageUrl == "https://genius.com/made-up-song", "page loaded, Open on Genius shown");
-        Check(ShownSections(root) == string.Join(",", sections), "all six sections shown");
+        Check(ShownSections(root) == string.Join(",", sections), "all seven sections shown");
+        Console.WriteLine($"  youtube: url '{model.YouTubeUrl}', count '{model.YouTubeCount}', note '{model.YouTubeNote}', first '{model.YouTubeComments.FirstOrDefault()?.Figure}', last '{model.YouTubeComments.LastOrDefault()?.Figure}'");
+        Check(model.YouTubeUrl == "https://www.youtube.com/watch?v=1uYWYWPc9HU" && model.YouTubeCount == "Top 20" && model.YouTubeComments.Count == 20 && !model.ShowsYouTubeNote,
+            "YOUTUBE COMMENTS: Genius's video, Top 20, no line");
+        Check(model.YouTubeComments[0].Heading == "@most_liked" && model.YouTubeComments[0].Figure == "Jun 14, 2019 · 41,203 likes"
+              && model.YouTubeComments.Select(c => long.Parse(c.Figure!.Split('·')[^1].Replace("likes", "").Replace("like", "").Replace(",", "").Trim())).SequenceEqual(
+                  model.YouTubeComments.Select(c => long.Parse(c.Figure!.Split('·')[^1].Replace("likes", "").Replace("like", "").Replace(",", "").Trim())).OrderByDescending(n => n)),
+            "the most-liked first, in order of likes");
+        Check(tube.Asked.Count == 1 && tube.Asked[0].Key == ytKey && !tube.Asked[0].Url.Contains(ytKey) && tube.Asked[0].Url.Contains("maxResults=100"),
+            $"YouTube asked once for 100, the key in the header only: {tube.Asked.Count}");
+        Check(Descendants<TextBlock>(root).Any(t => t.Inlines.OfType<Hyperlink>().Any(h => h.Name == "OpenYouTubeLink") && t.Visibility == Visibility.Visible && t.ActualHeight > 0), "Open on YouTube shown");
         Check(model.DetailLine == "Made-Up Album · 1997" && model.Artist == "The Made-Up Band" && model.Art is not null, "header: tags and the library cover");
         Check(model.Answers.Count == 3 && model.Annotations.Count == 3 && model.Credits.Count == 9 && model.Connections.Count == 2,
             $"3 answers, 3 annotations (the write-up's and an unreviewed one left out), 9 credits, 2 connections: {model.Answers.Count}/{model.Annotations.Count}/{model.Credits.Count}/{model.Connections.Count}");
@@ -130,6 +155,7 @@ internal static partial class Program
         var asked = fake.Asked.Count;
         Wait(dialog.ShowSong(full));
         Check(fake.Asked.Count == asked && model.Comments.Count == 50 && model.HasMoreComments, "same song again: nothing asked, back to the first 50");
+        Check(tube.Asked.Count == 1 && model.YouTubeComments.Count == 20, "same song again: YouTube asked nothing");
 
         // ------------------------------------------------ no match, then a choice
         withArt = false;
@@ -154,7 +180,55 @@ internal static partial class Program
         withArt = true;
         Wait(dialog.ShowSong(Song("Sparse Song", "Quiet Artist", "Quiet Album", 2020)));
         root = Render("sparse");
-        Check(model.Message is null && ShownSections(root) == "CreditsSection", $"credits only: {ShownSections(root)}");
+        Check(model.Message is null && ShownSections(root) == "CreditsSection" && !model.HasYouTube, $"credits only, no video linked, no YouTube section: {ShownSections(root)}");
+
+        // ------------------------------------------------------- YouTube's states
+        var ytAsked = tube.Asked.Count;
+        savedKey = null;
+        Wait(dialog.ShowSong(Song("Video Song", "Quiet Artist", "Quiet Album", 2020)));
+        root = Render("ytnokey");
+        Console.WriteLine($"  ytnokey: url '{model.YouTubeUrl}', note '{model.YouTubeNote}', action '{model.YouTubeActionText}', sections {ShownSections(root)}");
+        Check(model.HasYouTube && model.YouTubeNote == GeniusViewModel.YouTubeNoKey && model.YouTubeActionText == "Add a Key…" && model.YouTubeActionOpensSettings
+              && tube.Asked.Count == ytAsked && model.YouTubeUrl == "https://www.youtube.com/watch?v=Vid00000002", "no key: the line and Add a Key…, nothing asked (video from Genius's media list)");
+
+        savedKey = ytKey;
+        tube.Mode = FakeYouTube.CommentsOff;
+        Wait(dialog.ShowSong(Song("Video Song", "Quiet Artist", "Quiet Album", 2020)));
+        root = Render("ytoff");
+        Check(model.YouTubeNote == "Comments are turned off on this video." && !model.HasYouTubeAction && !model.HasYouTubeComments, $"comments off: '{model.YouTubeNote}'");
+
+        tube.Mode = FakeYouTube.BadKey;
+        Wait(dialog.ShowSong(Song("Video Song", "Quiet Artist", "Quiet Album", 2020)));
+        root = Render("ytkey");
+        Check(model.YouTubeNote == GeniusViewModel.YouTubeFailed && model.YouTubeNoteDetail == "YouTube didn't accept the key." && model.YouTubeActionText == "Change the Key…" && model.YouTubeActionOpensSettings,
+            $"key turned down: '{model.YouTubeNoteDetail}', '{model.YouTubeActionText}'");
+
+        tube.Mode = FakeYouTube.Offline;
+        Wait(dialog.ShowSong(Song("Video Song", "Quiet Artist", "Quiet Album", 2020)));
+        root = Render("ytfailed");
+        Check(model.YouTubeNote == GeniusViewModel.YouTubeFailed && model.YouTubeNoteDetail == "YouTube can't be reached. Check the internet connection." && model.YouTubeActionText == "Try again" && !model.YouTubeActionOpensSettings,
+            $"offline: '{model.YouTubeNoteDetail}', '{model.YouTubeActionText}'");
+
+        // Try again, the way the link's click does.
+        tube.Mode = FakeYouTube.Answer;
+        var action = (Hyperlink)dialog.FindName("YouTubeActionLink");
+        action.RaiseEvent(new RoutedEventArgs(Hyperlink.ClickEvent, action));
+        for (var i = 0; i < 200 && model.YouTubeComments.Count == 0; i++)
+            Settle(25);
+        Settle(150);
+        root = Render("ytfew");
+        Check(model.YouTubeComments.Count == 3 && model.YouTubeCount == "3 comments" && !model.ShowsYouTubeNote, $"Try again: {model.YouTubeComments.Count} comments, '{model.YouTubeCount}'");
+        Check(model.YouTubeComments[^1].Figure!.EndsWith("· 1 like") && model.YouTubeComments[0].Body.Contains("2:41 & the"), $"one like: '{model.YouTubeComments[^1].Figure}'; entities read as characters");
+
+        // No key, then the line's link: Settings › YouTube… saves one, and the comments load.
+        savedKey = null;
+        Wait(dialog.ShowSong(Song("Settings Song", "Quiet Artist", "Quiet Album", 2020)));
+        Check(model.YouTubeNote == GeniusViewModel.YouTubeNoKey, "another song, no key: the line");
+        action.RaiseEvent(new RoutedEventArgs(Hyperlink.ClickEvent, action));
+        for (var i = 0; i < 200 && model.YouTubeNote == GeniusViewModel.YouTubeNoKey; i++)
+            Settle(25);
+        Settle(150);
+        Check(keyWindowOpened == 1 && model.YouTubeNote == GeniusViewModel.YouTubeNoComments, $"Add a Key… opened Settings once ({keyWindowOpened}), then: '{model.YouTubeNote}'");
 
         Wait(dialog.ShowSong(Song("Empty Song", "Quiet Artist", "Quiet Album", 2020)));
         root = Render("empty");
@@ -174,6 +248,7 @@ internal static partial class Program
         root = Render("notitle");
         Check(model.Message == GeniusViewModel.NoTitle && fake.Asked.Count == asked && model.SongTitle == "untitled", $"no title: '{model.Message}', header '{model.SongTitle}'");
 
+        savedKey = ytKey;
         fake.Mode = FakeGenius.Offline;
         Wait(dialog.ShowSong(Song("Offline Song", "Someone", "", null)));
         root = Render("offline");
@@ -192,8 +267,124 @@ internal static partial class Program
         Check(never.IsCompleted && model.SongTitle.StartsWith("Made-Up Song") && model.Message is null && model.HasComments,
             "a new song drops the one still waiting, and the old answer never lands");
 
+        // The key window, both states, and the Settings submenu's item.
+        // Saved in a scratch folder, never the real settings.json.
+        var keyDir = Path.Combine(Path.GetTempPath(), "ThemeLab-YouTubeKey-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(keyDir);
+        var keyPath = Path.Combine(keyDir, "settings.json");
+        File.WriteAllText(keyPath, "{\"MusicFolders\":[]}");
+        var keySettings = AudioFool.Core.Settings.AppSettings.Load(keyPath, DateTime.UtcNow);
+        var keyModel = new YouTubeKeyViewModel(keySettings, new YouTubeClient(new HttpClient(tube)));
+        Check(keyModel.Status == YouTubeKeyViewModel.Off && !keyModel.SaveCommand.CanExecute(null) && !keyModel.RemoveKeyCommand.CanExecute(null), "key window: not set up, Save waits for a key");
+        keyModel.Key = "not-a-key";
+        keyModel.SaveCommand.Execute(null);
+        Check(keyModel.Error == YouTubeKey.WrongShape && keySettings.YouTubeApiKey is null, $"a wrong shape: '{keyModel.Error}', nothing kept");
+        tube.Mode = FakeYouTube.BadKey;
+        keyModel.Key = ytKey;
+        Wait(keyModel.SaveCommand.ExecuteAsync(null));
+        Check(keyModel.Error == "YouTube didn't accept the key." && keySettings.YouTubeApiKey is null && !keyModel.Changed, $"a key YouTube turns down: '{keyModel.Error}', nothing kept");
+        RenderKeyWindow(keyModel, main, $"{basePath}-keyerror.png", w, scale);
+        tube.Mode = FakeYouTube.Quota;
+        Wait(keyModel.SaveCommand.ExecuteAsync(null));
+        Check(keyModel.Error is null && keySettings.YouTubeApiKey == ytKey && keyModel.IsSetUp && keyModel.Status == YouTubeKeyViewModel.On && keyModel.Changed,
+            "a key whose day is used up counts as working: kept");
+        Check(File.ReadAllText(keyPath).Contains("\"YouTubeApiKey\": \"dpapi:") && !File.ReadAllText(keyPath).Contains(ytKey), "saved encrypted, never in the clear");
+        RenderKeyWindow(keyModel, main, $"{basePath}-keyon.png", w, scale);
+        keyModel.RemoveKeyCommand.Execute(null);
+        Check(keySettings.YouTubeApiKey is null && !keyModel.IsSetUp && keyModel.Status == YouTubeKeyViewModel.Off, "Remove Key forgets it");
+        RenderKeyWindow(keyModel, main, $"{basePath}-keyoff.png", w, scale);
+        tube.Mode = FakeYouTube.Answer;
+        Directory.Delete(keyDir, true);
+
+        var settingsItem = (MenuItem)main.FindName("SettingsMenuItem");
+        var youTubeItem = settingsItem.Items.OfType<MenuItem>().LastOrDefault();
+        Check(youTubeItem?.Header as string == "YouTube…" && youTubeItem.Command == ((MainViewModel)main.DataContext).ShowYouTubeKeyCommand,
+            "Settings › YouTube… is last and runs ShowYouTubeKeyCommand");
+
         Console.WriteLine(allOk ? "ALL OK" : "SOMETHING WRONG");
         return allOk ? 0 : 1;
+    }
+
+    private static void RenderKeyWindow(YouTubeKeyViewModel keyModel, MainWindow main, string path, double w, double scale)
+    {
+        var width = Math.Min(w, 480);
+        var window = new YouTubeKeyWindow(keyModel, main);
+        window.ApplyTemplate();
+        var root = (FrameworkElement)window.Content;
+        root.Measure(new Size(width, double.PositiveInfinity));
+        var height = Math.Ceiling(root.DesiredSize.Height);
+        root.Arrange(new Rect(0, 0, width, height));
+        root.UpdateLayout();
+        RaiseLoaded(Descendants<Wpf.Ui.Controls.TitleBar>(root).First());
+        Settle(300);
+        Save(root, path, width, height, scale);
+        Console.WriteLine($"  rendered {Path.GetFileName(path)} {width}x{height}");
+        window.Close();
+    }
+
+    /// <summary>
+    /// The YouTube Data API, made up (2026-12-14): <c>commentThreads</c> by video, and
+    /// the key check. Video 1uYWYWPc9HU has 30 comments, Vid00000002 three and
+    /// Vid00000003 none; <see cref="Mode"/> makes every answer fail one way.
+    /// </summary>
+    private sealed class FakeYouTube : HttpMessageHandler
+    {
+        public const int Answer = 0, CommentsOff = 1, BadKey = 2, Offline = 3, Quota = 4;
+        public int Mode { get; set; }
+        public List<(string Url, string? Key)> Asked { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var uri = request.RequestUri!;
+            lock (Asked)
+                Asked.Add((uri.AbsoluteUri, request.Headers.TryGetValues("X-Goog-Api-Key", out var k) ? k.Single() : null));
+            if (Mode == Offline)
+                throw new HttpRequestException("No such host is known.");
+            if (Mode is CommentsOff or BadKey or Quota)
+            {
+                var (status, reason) = Mode switch
+                {
+                    CommentsOff => (HttpStatusCode.Forbidden, "commentsDisabled"),
+                    BadKey => (HttpStatusCode.BadRequest, "keyInvalid"),
+                    _ => (HttpStatusCode.Forbidden, "quotaExceeded"),
+                };
+                var error = JsonSerializer.Serialize(new { error = new { code = (int)status, message = "Made up.", errors = new[] { new { reason } } } });
+                return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(error, Encoding.UTF8, "application/json") });
+            }
+
+            object body = new { items = Array.Empty<object>() };
+            if (uri.AbsolutePath.EndsWith("/commentThreads"))
+            {
+                var video = uri.Query.TrimStart('?').Split('&').First(p => p.StartsWith("videoId=")).Split('=')[1];
+                var count = video switch { "1uYWYWPc9HU" => 30, "Vid00000002" => 3, _ => 0 };
+                var start = new DateTimeOffset(2019, 6, 14, 12, 0, 0, TimeSpan.Zero);
+                body = new
+                {
+                    items = Enumerable.Range(0, count).Select(i => new
+                    {
+                        snippet = new
+                        {
+                            topLevelComment = new
+                            {
+                                snippet = new
+                                {
+                                    authorDisplayName = i == 0 ? "@most_liked" : $"@viewer{i}",
+                                    textDisplay = i switch
+                                    {
+                                        0 => "Still coming back to this one. The bridge at 2:41 &amp; the last chorus never get old.",
+                                        1 => "Saw them play it live last year, it&#39;s even better there.",
+                                        _ => $"YouTube comment number {i + 1}, made up for the test.",
+                                    },
+                                    likeCount = i == 0 ? 41203 : i == 2 ? 1 : (i * 7919) % 5000 + 2,
+                                    publishedAt = start.AddDays(i * 23).ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                                },
+                            },
+                        },
+                    }),
+                };
+            }
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") });
+        }
     }
 
     private static Track Song(string title, string artist, string album, int? year) => new()
@@ -283,6 +474,8 @@ internal static partial class Program
                 _ when q.Contains("Sparse Song") => [Hit(300, "Sparse Song", "Quiet Artist")],
                 _ when q.Contains("Empty Song") => [Hit(400, "Empty Song", "Quiet Artist")],
                 _ when q.Contains("Missing Song") => [Hit(500, "Missing Song", "The Made-Up Band")],
+                _ when q.Contains("Video Song") => [Hit(600, "Video Song", "Quiet Artist")],
+                _ when q.Contains("Settings Song") => [Hit(700, "Settings Song", "Quiet Artist")],
                 _ => [],
             };
             return new { sections = new[] { new { type = "song", hits = hits.Select(h => new { type = "song", result = h }) } } };
@@ -297,6 +490,7 @@ internal static partial class Program
                 id,
                 title = id == 100 ? "Made-Up Song" : "Missing Song",
                 url = id == 100 ? "https://genius.com/made-up-song" : "https://genius.com/missing-song",
+                youtube_url = id == 100 ? "http://www.youtube.com/watch?v=1uYWYWPc9HU" : null,
                 primary_artist = new { name = "The Made-Up Band" },
                 description = new { plain = "A song written for this test, in three parts that each change key, about a long drive home after a show that went badly.\n\n"
                     + "The band recorded it live in one take in a converted barn, then added the strings a month later. A short film of the session is at https://www.youtube.com/watch?v=abc123." },
@@ -329,6 +523,10 @@ internal static partial class Program
                 description = new { plain = "A different song of the same name, chosen from the nearest results." },
                 writer_artists = Names("Someone Else Entirely"),
             },
+            600 => new { id, title = "Video Song", url = "https://genius.com/video-song", primary_artist = new { name = "Quiet Artist" }, description = new { plain = "A song whose page has little more than its video." },
+                media = new object[] { new { provider = "spotify", url = "https://open.spotify.com/track/x" }, new { provider = "youtube", url = "https://youtu.be/Vid00000002" } } },
+            700 => new { id, title = "Settings Song", url = "https://genius.com/settings-song", primary_artist = new { name = "Quiet Artist" }, description = new { plain = "A song for adding a key." },
+                media = new object[] { new { provider = "youtube", url = "https://www.youtube.com/watch?v=Vid00000003" } } },
             300 => new { id, title = "Sparse Song", url = "https://genius.com/sparse-song", primary_artist = new { name = "Quiet Artist" }, description = new { plain = "?" }, producer_artists = Names("A Producer"), release_date_for_display = "2020" },
             _ => new { id, title = "Empty Song", url = "https://genius.com/empty-song", primary_artist = new { name = "Quiet Artist" }, description = new { plain = "?" } },
         };

@@ -15,6 +15,8 @@ public sealed record GeniusConnection(string Label, IReadOnlyList<GeniusHit> Son
 /// <summary>
 /// A song's Genius page, less the lyrics (which Genius never hands out). The
 /// write-up is null when the page has none; Genius sends "?" for that.
+/// <see cref="YouTubeUrl"/> is the video Genius links for the song (the official
+/// one as a rule), whose comments the window shows last; null when none is linked.
 /// </summary>
 public sealed record GeniusSong(
     long Id,
@@ -25,7 +27,8 @@ public sealed record GeniusSong(
     string? Album,
     string? ReleaseDate,
     IReadOnlyList<GeniusCredit> Credits,
-    IReadOnlyList<GeniusConnection> Connections);
+    IReadOnlyList<GeniusConnection> Connections,
+    string? YouTubeUrl = null);
 
 /// <summary>An explanation of a lyric line. Verified when the artist wrote it.</summary>
 public sealed record GeniusAnnotation(string Fragment, string Body, bool Verified);

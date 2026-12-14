@@ -430,6 +430,11 @@
                                         </CompositeCollection>
                                     </MenuItem.ItemsSource>
                                 </MenuItem>
+
+                                <!-- The key for the Genius window's YouTube comments (2026-12-14). -->
+                                <MenuItem Header="YouTube…"
+                                          Icon="{ui:SymbolIcon Video24}"
+                                          Command="{Binding ShowYouTubeKeyCommand}" />
                             </MenuItem>
 
                             <Separator />

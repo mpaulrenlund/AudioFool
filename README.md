@@ -661,6 +661,11 @@ the page in your browser. Under it, each part Genius has, in one column:
   versions; five of each, then "and 80 more". Genius's translation pages are left out.
 - **COMMENTS**: listeners' comments, most-voted first, with name, date and votes. 50 at
   a time; **Show 50 more** at the end fetches the next ones.
+- **YOUTUBE COMMENTS**: the 20 most-liked comments on the song's YouTube video, most
+  likes first, with name, date and likes, and an **Open on YouTube** link at the end.
+  The video is the one Genius's page links (the official one as a rule); with none
+  linked there is no section, as YouTube isn't searched. Needs your own YouTube key
+  (below).
 
 A part Genius has nothing for isn't shown. Web addresses in the text are links.
 Genius doesn't give out lyrics, so the window has none beyond the short lines the
@@ -685,6 +690,18 @@ It reads the API genius.com builds its own pages from, which needs no account or
 but isn't documented: if Genius changes it, the window says it couldn't load the page,
 and nothing else in AudioFool is affected. If only the comments, the annotations or
 the questions fail, the rest shows with a line saying which were missing.
+
+**YouTube comments** come from the YouTube Data API with a key of your own, free from
+Google Cloud: turn on the YouTube Data API v3 in a project, make an API key, and paste
+it in **Settings › YouTube…** (the phone's key works too). Save checks it with YouTube
+once and keeps it only if YouTube takes it; it is kept in settings.json encrypted for
+your Windows account, as History Sync's token, and sent only to YouTube, in a request
+header. **Remove Key** forgets it. Without a key the section says so, with an **Add a
+Key…** link to that window. YouTube is asked for its 100 "Top comments" and the 20
+with the most likes are shown (YouTube can't sort by likes itself); each video is asked
+once per run, which costs 1 of the key's 10,000 free requests a day. If YouTube turns
+the key down, the section offers **Change the Key…**; if it can't be reached, **Try
+again**.
 
 ---
 

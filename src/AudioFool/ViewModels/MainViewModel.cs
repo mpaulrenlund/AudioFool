@@ -16,6 +16,7 @@ using AudioFool.Core.Playback;
 using AudioFool.Core.Playlists;
 using AudioFool.Core.Settings;
 using AudioFool.Core.Theme;
+using AudioFool.Core.YouTube;
 using AudioFool.Formatting;
 using AudioFool.Services;
 
@@ -1805,6 +1806,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public GeniusLookup Genius { get; set; } = new(new GeniusClient());
 
+    /// <summary>
+    /// Asks YouTube for the comments on the video Genius links (2026-12-14); kept for
+    /// the whole run. ThemeLab swaps in one over a made-up YouTube.
+    /// </summary>
+    public YouTubeLookup YouTube { get; set; } = new(new YouTubeClient());
+
     private GeniusWindow? _geniusWindow;
 
     /// <summary>
@@ -1820,8 +1827,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         if (_geniusWindow is not { } window)
         {
-            var model = new GeniusViewModel(Genius, t => _artService.GetTrackArtAsync(t, AlbumHeaderArtWidth));
-            window = _geniusWindow = new GeniusWindow(model, owner);
+            var model = new GeniusViewModel(Genius, t => _artService.GetTrackArtAsync(t, AlbumHeaderArtWidth),
+                YouTube, () => _settings.YouTubeApiKey);
+            window = _geniusWindow = new GeniusWindow(model, owner, EditYouTubeKey);
             window.Closed += (_, _) => _geniusWindow = null;
             window.Show();
         }

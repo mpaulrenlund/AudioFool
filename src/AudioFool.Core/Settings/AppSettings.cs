@@ -145,6 +145,15 @@ public sealed class AppSettings
     [JsonConverter(typeof(ProtectedStringConverter))]
     public string? HistoryToken { get; set; }
 
+    /// <summary>
+    /// The user's own YouTube Data API v3 key, for the YouTube comments last in the
+    /// Genius window (2026-12-14). Null: Genius shows no YouTube comments, only a line
+    /// saying where to add a key. Set in Settings › YouTube…, and kept only once
+    /// YouTube took it. Encrypted in the file (<see cref="ProtectedStringConverter"/>).
+    /// </summary>
+    [JsonConverter(typeof(ProtectedStringConverter))]
+    public string? YouTubeApiKey { get; set; }
+
     [JsonIgnore]
     public static string SettingsDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),

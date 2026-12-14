@@ -134,4 +134,27 @@ public sealed partial class MainViewModel : IHistorySync
 
         new HistorySyncWindow(new HistorySyncViewModel(_settings, this, ConfigureHistorySync), owner).ShowDialog();
     }
+
+    /// <summary>
+    /// Settings › YouTube…: the user's YouTube key for the Genius window's comments
+    /// (2026-12-14). With the Genius window open, a key saved or removed here shows
+    /// at once: its comments load, or the line about adding a key comes back.
+    /// </summary>
+    [RelayCommand]
+    private void ShowYouTubeKey()
+    {
+        if (Application.Current.MainWindow is not { } owner)
+            return;
+
+        if (EditYouTubeKey(owner) && _geniusWindow is { } genius)
+            _ = genius.RefreshYouTubeAsync();
+    }
+
+    /// <summary>Opens Settings › YouTube… over <paramref name="owner"/>; true when a key was saved or removed there.</summary>
+    private bool EditYouTubeKey(Window owner)
+    {
+        var model = new YouTubeKeyViewModel(_settings, YouTube.Client);
+        new YouTubeKeyWindow(model, owner).ShowDialog();
+        return model.Changed;
+    }
 }

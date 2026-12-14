@@ -2531,7 +2531,7 @@ internal static partial class Program
             // The Settings submenu: alphabetical, with Keyboard Shortcuts… after History Sync….
             var settingsItem = (System.Windows.Controls.MenuItem)main.FindName("SettingsMenuItem");
             var headers = settingsItem.Items.OfType<System.Windows.Controls.MenuItem>().Select(m => m.Header as string).ToList();
-            Check(headers.SequenceEqual(["Find and Replace…", "History Sync…", "Keyboard Shortcuts…", "Libraries"]),
+            Check(headers.SequenceEqual(["Find and Replace…", "History Sync…", "Keyboard Shortcuts…", "Libraries", "YouTube…"]),
                 "Settings submenu: " + string.Join(", ", headers));
             Check(settingsItem.Items.OfType<System.Windows.Controls.MenuItem>().First(m => (m.Header as string) == "Keyboard Shortcuts…").Command == vm.ShowShortcutsCommand,
                 "Keyboard Shortcuts… runs ShowShortcutsCommand");
