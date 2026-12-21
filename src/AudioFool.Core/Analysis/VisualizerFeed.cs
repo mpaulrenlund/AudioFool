@@ -24,6 +24,10 @@ public sealed class VisualizerFeed
     private LiveSpectrum? _spectrum;
     private float[] _silence = [];
     private int _intensity = LiveSpectrum.DefaultIntensity;
+    private double _lead;
+
+    /// <summary>The most <see cref="LeadSeconds"/> can be: well inside the ~200 ms the device holds.</summary>
+    public const double MaxLeadSeconds = 0.1;
 
     /// <param name="format">The tap's layout, or null while it is off.</param>
     /// <param name="read">Reads a window: destination, layout, frames ahead of what is heard.</param>
@@ -46,8 +50,8 @@ public sealed class VisualizerFeed
     public bool Heard { get; private set; }
 
     /// <summary>
-    /// The last frame's sound as plain PCM (<see cref="TapConverter.Output"/>), for a
-    /// renderer that analyses it itself, such as projectM; null until the tap has
+    /// The last frame's sound as plain PCM (<see cref="TapConverter.Output"/>), for the
+    /// beat detector and the waveform the visualizer draws; null until the tap has
     /// said what it holds. Stale when <see cref="Heard"/> is false.
     /// </summary>
     public float[]? Pcm => _converter?.Output;
@@ -56,8 +60,22 @@ public sealed class VisualizerFeed
 
     public int PcmChannels => _converter?.Format.Channels ?? 0;
 
-    /// <summary>The frame of <see cref="Pcm"/> being heard now: the window is centred on it.</summary>
+    /// <summary>
+    /// The frame of <see cref="Pcm"/> being heard now, or <see cref="LeadSeconds"/>
+    /// from now: the window is centred on it.
+    /// </summary>
     public int PcmNow => _fftSize / 2;
+
+    /// <summary>
+    /// How far past what is heard the window is centred: the time a picture takes
+    /// to reach the screen, so that what is drawn matches what is heard when it
+    /// shows. 0 by default; brought within 0 to <see cref="MaxLeadSeconds"/>.
+    /// </summary>
+    public double LeadSeconds
+    {
+        get => _lead;
+        set => _lead = Math.Clamp(value, 0, MaxLeadSeconds);
+    }
 
     /// <summary>1 (calm) to 10 (lively), passed to the analysis; see <see cref="LiveSpectrum.Intensity"/>.</summary>
     public int Intensity
@@ -85,8 +103,9 @@ public sealed class VisualizerFeed
 
         var channels = _converter.Format.Channels;
 
-        // Centred on now: half a window past what is heard, in the tap's frames.
-        var ahead = _fftSize / 2 * (_converter.Format.SampleRate / _converter.OutputRate);
+        // Centred on now (or the lead past it): half a window further, in the tap's frames.
+        var ahead = _fftSize / 2 * (_converter.Format.SampleRate / _converter.OutputRate)
+                    + (int)Math.Round(_lead * _converter.Format.SampleRate);
         Heard = listening && _read(_converter.Input, _converter.Format, ahead);
         if (Heard)
         {

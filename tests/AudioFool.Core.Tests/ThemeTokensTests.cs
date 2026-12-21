@@ -148,8 +148,9 @@ public class ThemeTokensTests
         // status.chipHover (session 61), plus the About intro's two backdrops and
         // two version-line colours (session 64; the same in both). The visualizer's
         // three (session 58) went with it in session 65. The EQ chip's dot, off
-        // and on (session 79).
-        Assert.Equal(69, t.Colors.Count);
+        // and on (session 79). The visualizer's background and level number, back
+        // with our own visualizer (session 94; the same in both).
+        Assert.Equal(71, t.Colors.Count);
         // 19, plus statValue (dialogs, Statistics), plus the album header's EQ
         // panel's four: eqName, eqLabel, eqAxis, eqGain (session 80), plus the Lyrics
         // window's lyricLine (2026-11-30), plus the mini player's miniTitle,
@@ -158,6 +159,19 @@ public class ThemeTokensTests
         // 8, plus playGlow (PS2 Dark).
         Assert.Equal(9, t.Shadows.Count);
         Assert.Equal(["Segoe UI Variable Text", "Segoe UI"], t.FontFamily);
+    }
+
+    [Fact]
+    public void The_visualizer_s_colours_are_the_same_in_both_themes()
+    {
+        // The window follows the theme; the picture doesn't (the user's call, 2026-10-19).
+        var light = Real(LightFile);
+        var dark = Real(DarkFile);
+        var keys = light.Colors.Keys.Where(k => k.StartsWith("color.visualizer.", StringComparison.Ordinal)).ToList();
+
+        Assert.Equal(2, keys.Count);
+        foreach (var key in keys)
+            Assert.Equal(light.Colors[key], dark.Colors[key]);
     }
 
     [Fact]

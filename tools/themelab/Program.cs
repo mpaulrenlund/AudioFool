@@ -161,6 +161,14 @@ internal static partial class Program
             return 0;
         }
 
+        // --window scenescore [--seconds 12] [--size 320x180]: each visualizer scene drawn
+        // off-screen on a made-up 120 BPM drum loop, in made-up time, every frame read
+        // back: how much of the picture's change follows the beat (R2), at intensity
+        // 5, 1 and 10. No window, no engine, no sound (session 94).
+        if (which == "scenescore")
+            return RunSceneScore(Arg(args, "--out") ?? "scenescore.png", int.Parse(Arg(args, "--seconds") ?? "12", CultureInfo.InvariantCulture),
+                Arg(args, "--size") ?? "320x180");
+
         // --window folders: the music-folder list against the real library cache and
         // whatever drives are plugged in. Merging duplicates, a drive-letter move onto
         // a folder that is already listed, the all-unticked status, and Remove. The
@@ -258,7 +266,7 @@ internal static partial class Program
 
         // --window queue plays for real, and the engine posts its events to the
         // context it is built on - as the app's does - so it needs one first.
-        if (which is "queue" or "clicks" or "seek" or "rowclick" or "openfiles" or "analysis" or "clear" or "waveform" or "device" or "splice" or "ratechange" or "lend" or "playbackfixes" or "themeswitch" or "queueend" || Arg(args, "--qualitycheck") is not null
+        if (which is "queue" or "clicks" or "seek" or "rowclick" or "openfiles" or "analysis" or "clear" or "waveform" or "device" or "splice" or "ratechange" or "lend" or "playbackfixes" or "themeswitch" or "queueend" or "visualizer" || Arg(args, "--qualitycheck") is not null
             || Arg(args, "--restoreplay") is not null)
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
 
@@ -1910,6 +1918,13 @@ internal static partial class Program
             return 0;
         }
 
+        // --window visualizer --file <audio> [--fullscreen 1]: plays it silently, opens the
+        // visualizer quietly off-screen, reads its picture back, steps the intensity and
+        // the scene, then closes it (session 58; our own engine since session 94).
+        if (which == "visualizer")
+            return RunVisualizer(main, vm, engine, Arg(args, "--file") ?? throw new ArgumentException("--window visualizer needs --file <audio file>"),
+                Arg(args, "--fullscreen") is not null, outPath, w, h, scale);
+
         if (which == "themeswitch")
             return RunThemeSwitch(main, vm, engine,
                 Arg(args, "--file") ?? throw new ArgumentException("--window themeswitch needs --file <audio file>"),
@@ -2504,7 +2519,7 @@ internal static partial class Program
             PrintTitleBar(bar, root);
 
             var titles = groups.Select(g => g.Title).ToList();
-            Check(titles.SequenceEqual(hotkeys ? ["PLAYBACK", "LIBRARY", "WINDOWS", "FROM ANY APP"] : ["PLAYBACK", "LIBRARY", "WINDOWS"]),
+            Check(titles.SequenceEqual(hotkeys ? ["PLAYBACK", "LIBRARY", "WINDOWS", "VISUALIZER", "FROM ANY APP"] : ["PLAYBACK", "LIBRARY", "WINDOWS", "VISUALIZER"]),
                 "groups: " + string.Join(", ", titles));
             var panels = Descendants<System.Windows.Controls.HeaderedContentControl>(root).ToList();
             Check(panels.Count == groups.Count, $"one panel per group ({panels.Count})");
@@ -8152,6 +8167,34 @@ internal static partial class Program
         Console.WriteLine($"  details: greyed at open={greyed} save at open={savable}, read in {clock.ElapsedMilliseconds} ms, now greyed={!vm.AreDetailsEditable} save={vm.CanSave} art picks={vm.CanPickArt} problem='{vm.ReadProblem}'");
     }
 
+    /// <summary>A 16-bit stereo WAV of the visualizer's drum loop, for the visualizer's check (played at volume 0).</summary>
+    private static string WriteDrumWav(string path, int rate, int seconds)
+    {
+        const short channels = 2, bits = 16;
+        var frames = rate * seconds;
+        var dataBytes = frames * channels * (bits / 8);
+        using var writer = new BinaryWriter(File.Create(path));
+        writer.Write("RIFF"u8);
+        writer.Write(36 + dataBytes);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write(channels);
+        writer.Write(rate);
+        writer.Write(rate * channels * (bits / 8));
+        writer.Write((short)(channels * (bits / 8)));
+        writer.Write(bits);
+        writer.Write("data"u8);
+        writer.Write(dataBytes);
+        for (var f = 0; f < frames; f++)
+        {
+            var v = (short)Math.Clamp(DrumLoop.Sample(f, rate) * 30000, short.MinValue, short.MaxValue);
+            writer.Write(v);
+            writer.Write(v);
+        }
+        return path;
+    }
+
     /// <summary>A 16-bit stereo WAV of digital silence, for checks that must make no sound.</summary>
     private static string WriteSilentWav(string path, int rate, int seconds)
     {
@@ -8582,6 +8625,365 @@ internal static partial class Program
             try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
         }
 
+        Console.WriteLine(failures.Count == 0 ? "ALL OK" : "FAILED: " + string.Join(", ", failures));
+        return failures.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// The visualizer window (session 58; our own engine since session 94) on the
+    /// real engine, silent (volume 0; the tap is taken before the volume, so the
+    /// picture still moves), off-screen and never activated. Its picture is a child
+    /// window ThemeLab's renders can't see, so it is read back from the GPU. Saves
+    /// settings (bounds, intensity), so the real file is put back afterwards.
+    /// </summary>
+    private static int RunVisualizer(MainWindow main, MainViewModel vm, AudioEngine engine, string file, bool fullscreen,
+        string outPath, double w, double h, double scale)
+    {
+        var settingsKept = File.Exists(AppSettings.SettingsPath) ? File.ReadAllBytes(AppSettings.SettingsPath) : null;
+        var failures = new List<string>();
+
+        // Its own log, never the user's playback.log.
+        PlaybackDiagnostics.LogPath = Path.Combine(Path.GetTempPath(), "themelab-visualizer-" + Guid.NewGuid().ToString("N")[..8] + ".log");
+        try
+        {
+            // Silent: shared output (Bit-Perfect would play at full volume) at volume 0;
+            // the tap is taken before the volume. "drums": a made-up 120 BPM loop.
+            engine.OutputMode = OutputMode.Shared;
+            vm.Volume = 0;
+            if (file == "drums")
+                file = WriteDrumWav(Path.Combine(Path.GetTempPath(), "themelab-drums-" + Guid.NewGuid().ToString("N")[..8] + ".wav"), 44100, 30);
+            engine.Play([AudioFool.Core.Library.TagReader.Read(file)], 0);
+            Settle(500);
+            Console.WriteLine($"tap before opening: {engine.TapEnabled}; output {engine.OutputMode}, volume {vm.Volume}");
+
+            main.ToggleVisualizer(quietly: true);
+            var window = main.Visualizer ?? throw new InvalidOperationException("the visualizer didn't open");
+
+            // Never on the user's screen: cloaked before it was shown. If not, stop at once.
+            if (!window.IsCloaked)
+            {
+                main.ToggleVisualizer();
+                Console.WriteLine("FAILED: the visualizer wasn't cloaked; closed at once");
+                return 1;
+            }
+            Console.WriteLine("cloaked: yes (composed, on no screen)");
+            window.Width = w;
+            window.Height = h;
+            var host = window.Host;
+
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (host.FramesDrawn < 30 && clock.ElapsedMilliseconds < 20000)
+                Settle(20);
+            Console.WriteLine($"opened at {window.Left:0},{window.Top:0} {window.ActualWidth:0}x{window.ActualHeight:0}; tap {engine.TapEnabled} {engine.TapFormat}; " +
+                              $"output '{engine.OutputDescription}'; drawing after {clock.ElapsedMilliseconds} ms on {host.Renderer}");
+            if (host.FramesDrawn == 0)
+                failures.Add("nothing drawn");
+            if (!engine.TapEnabled)
+                failures.Add("tap off while open");
+
+            // Four seconds: frames, the UI thread's frames, beats.
+            var uiFrames = 0;
+            EventHandler count = (_, _) => uiFrames++;
+            System.Windows.Media.CompositionTarget.Rendering += count;
+            var drawn = host.FramesDrawn;
+            var beats = host.Beats;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (watch.ElapsedMilliseconds < 4000)
+                Settle(10);
+            System.Windows.Media.CompositionTarget.Rendering -= count;
+            var perSecond = (host.FramesDrawn - drawn) / watch.Elapsed.TotalSeconds;
+            Console.WriteLine($"visualizer {perSecond:0} frames a second; WPF {uiFrames / watch.Elapsed.TotalSeconds:0} on the UI thread; " +
+                              $"{host.Beats - beats} beats in 4 s; scene {host.Scene}");
+            if (perSecond < 20)
+                failures.Add($"only {perSecond:0} frames a second");
+
+            (byte[] Pixels, int Width, int Height) Snapshot()
+            {
+                var task = host.SnapshotAsync();
+                var waited = System.Diagnostics.Stopwatch.StartNew();
+                while (!task.IsCompleted && waited.ElapsedMilliseconds < 10000)
+                    Settle(10);
+                return task.GetAwaiter().GetResult();
+            }
+
+            void SavePicture(string path, (byte[] Pixels, int Width, int Height) shot)
+            {
+                var image = BitmapSource.Create(shot.Width, shot.Height, 96, 96, PixelFormats.Bgra32, null, shot.Pixels, shot.Width * 4);
+                using var stream = File.Create(path);
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(image));
+                encoder.Save(stream);
+            }
+
+            (double Lit, double Mean) Measure(byte[] pixels)
+            {
+                long lit = 0;
+                double sum = 0;
+                for (var i = 0; i < pixels.Length; i += 4)
+                {
+                    var v = pixels[i] + pixels[i + 1] + pixels[i + 2];
+                    sum += v / 3.0;
+                    if (v > 60)
+                        lit++;
+                }
+                var n = pixels.Length / 4;
+                return (100.0 * lit / n, sum / n);
+            }
+
+            var picture = Snapshot();
+            var (lit, mean) = Measure(picture.Pixels);
+            SavePicture(Path.ChangeExtension(outPath, null) + "-picture.png", picture);
+            Console.WriteLine($"picture {picture.Width}x{picture.Height}: {lit:0.0}% lit, mean {mean:0.0} of 255");
+            if (lit < 1)
+                failures.Add("the picture is dark");
+
+            Save(window, outPath, w, h, scale);
+            Console.WriteLine($"saved {outPath} (the window; its picture is {Path.GetFileName(Path.ChangeExtension(outPath, null))}-picture.png)");
+
+            // The level number, just after Up.
+            var intensity = vm.VisualizerIntensity;
+            window.StepIntensity(+1);
+            Settle(150);
+            Console.WriteLine($"Up: intensity {intensity} -> {vm.VisualizerIntensity} (host {host.Intensity}), the number reads '{window.LevelText}'");
+            if (vm.VisualizerIntensity != Math.Min(10, intensity + 1) || window.LevelText != vm.VisualizerIntensity.ToString(CultureInfo.CurrentCulture))
+                failures.Add("Up");
+            Settle(1700);
+            Console.WriteLine($"1.85 s later: the number {(window.LevelText is null ? "gone" : "still showing")}");
+            if (window.LevelText is not null)
+                failures.Add("the number didn't fade");
+            window.StepIntensity(-1);
+
+            // Right: another scene, blended in.
+            var before = host.Scene;
+            window.StepScene(+1);
+            Settle(600);
+            Console.WriteLine($"Right: {before} -> {host.Scene}");
+            if (host.Scene == before)
+                failures.Add("Right didn't change the scene");
+            Settle(3000);
+            var next = Snapshot();
+            SavePicture(Path.ChangeExtension(outPath, null) + "-next.png", next);
+            Console.WriteLine($"3 s later, {host.Scene}: {Measure(next.Pixels).Lit:0.0}% lit");
+
+            if (fullscreen)
+            {
+                // The look only: covering a monitor would put it on the user's screen.
+                window.ShowAsFullscreen(true);
+                Settle(300);
+                Save(window, Path.ChangeExtension(outPath, null) + "-fullscreen.png", w, h, scale);
+                window.ShowAsFullscreen(false);
+            }
+
+            engine.Pause();
+            beats = host.Beats;
+            drawn = host.FramesDrawn;
+            Settle(1500);
+            Console.WriteLine($"paused 1.5 s: {host.FramesDrawn - drawn} frames drawn, {host.Beats - beats} beats");
+            if (host.Beats != beats)
+                failures.Add("beats while paused");
+
+            main.ToggleVisualizer();
+            Settle(300);
+            Console.WriteLine($"closed: visualizer {(main.Visualizer is null ? "gone" : "still open")}, tap {engine.TapEnabled}");
+            if (engine.TapEnabled || main.Visualizer is not null)
+                failures.Add("close");
+            engine.Stop();
+
+            foreach (var line in File.Exists(PlaybackDiagnostics.LogPath) ? File.ReadLines(PlaybackDiagnostics.LogPath) : [])
+                if (line.Contains("visualizer") || line.Contains("LATE") || line.Contains("STARVED"))
+                    Console.WriteLine("log: " + line);
+
+            Console.WriteLine(failures.Count == 0 ? "ALL OK" : "FAILED: " + string.Join(", ", failures));
+            return failures.Count == 0 ? 0 : 1;
+        }
+        finally
+        {
+            if (settingsKept is not null)
+                File.WriteAllBytes(AppSettings.SettingsPath, settingsKept);
+            else if (File.Exists(AppSettings.SettingsPath))
+                File.Delete(AppSettings.SettingsPath);
+        }
+    }
+
+    /// <summary>The projectM screen's drum loop (session 58): a kick every half second, hi-hats between, a quiet chord.</summary>
+    private static class DrumLoop
+    {
+        public const double BeatsPerSecond = 2;
+        private static readonly float[] Noise = MakeNoise();
+
+        private static float[] MakeNoise()
+        {
+            var random = new Random(1);
+            var noise = new float[48000];
+            for (var i = 0; i < noise.Length; i++)
+                noise[i] = (float)(random.NextDouble() - 0.5);
+            return noise;
+        }
+
+        public static float Sample(long frame, int rate)
+        {
+            if (frame < 0)
+                return 0;
+            var t = frame / (double)rate;
+            var n = Noise[frame % Noise.Length];
+            var hiss = n - Noise[(frame + 1) % Noise.Length];
+            var v = 0.04 * (Math.Sin(2 * Math.PI * 220 * t) + Math.Sin(2 * Math.PI * 277 * t) + Math.Sin(2 * Math.PI * 330 * t));
+            var kick = (t * BeatsPerSecond - Math.Floor(t * BeatsPerSecond)) / BeatsPerSecond;
+            v += 0.6 * Math.Exp(-kick * 12) * Math.Sin(2 * Math.PI * (45 * kick + 40 * (1 - Math.Exp(-kick * 30)) / 30));
+            v += 0.5 * Math.Exp(-kick * 400) * n;
+            var hat = (t * BeatsPerSecond + 0.5 - Math.Floor(t * BeatsPerSecond + 0.5)) / BeatsPerSecond;
+            v += 0.25 * Math.Exp(-hat * 60) * hiss;
+            return (float)v;
+        }
+
+        /// <summary>Where <paramref name="seconds"/> falls in its beat: 0 on the kick, up to 1.</summary>
+        public static double Phase(double seconds) => seconds * BeatsPerSecond - Math.Floor(seconds * BeatsPerSecond);
+    }
+
+    /// <summary>
+    /// The share of a measure's change that the beat explains (R2): frames grouped by
+    /// where they fall in the beat, the groups' means against the whole (about 9/N by
+    /// chance with N frames). Also the swing between the groups, in % of the mean.
+    /// From session 58's preset screen.
+    /// </summary>
+    private static (double R2, double Swing) FoldByBeat(IReadOnlyList<double> values, IReadOnlyList<double> phase)
+    {
+        const int bins = 10;
+        if (values.Count < bins * 2)
+            return (0, 0);
+        var mean = values.Average();
+        var total = values.Sum(v => (v - mean) * (v - mean));
+        var sums = new double[bins];
+        var counts = new int[bins];
+        for (var i = 0; i < values.Count; i++)
+        {
+            var b = Math.Min(bins - 1, (int)(phase[i] * bins));
+            sums[b] += values[i];
+            counts[b]++;
+        }
+        var between = 0.0;
+        var means = new List<double>();
+        for (var b = 0; b < bins; b++)
+        {
+            if (counts[b] == 0)
+                continue;
+            var m = sums[b] / counts[b];
+            means.Add(m);
+            between += counts[b] * (m - mean) * (m - mean);
+        }
+        return (total > 0 ? between / total : 0, mean > 0 ? 100 * (means.Max() - means.Min()) / mean : 0);
+    }
+
+    /// <summary>
+    /// Each scene off-screen on the drum loop, through the real feed, beat detector,
+    /// scenes and renderer, in made-up time at 60 frames a second, every frame read
+    /// back: R2 of brightness and of motion against the beat, the higher counting.
+    /// Passes when every scene scores at least 0.5 at intensity 5 (session 58's
+    /// projectM presets were kept at 0.25). Saves two frames of each scene at 5:
+    /// on a kick and 100 ms after.
+    /// </summary>
+    private static int RunSceneScore(string outPath, int seconds, string size)
+    {
+        var parts = size.Split('x');
+        var width = int.Parse(parts[0], CultureInfo.InvariantCulture);
+        var height = int.Parse(parts[1], CultureInfo.InvariantCulture);
+        PlaybackDiagnostics.LogPath = Path.Combine(Path.GetTempPath(), "themelab-scenescore-" + Guid.NewGuid().ToString("N")[..8] + ".log");
+        const int rate = 44100;
+        const double step = 1.0 / 60;
+        var failures = new List<string>();
+
+        foreach (var intensity in new[] { 5, 1, 10 })
+        {
+            foreach (var scene in AudioFool.Core.Visualizer.Scene.All())
+            {
+                var frame = new AudioFool.Core.Visualizer.MilkFrame();
+                frame.SetSize(width, height);
+                using var renderer = AudioFool.Visualizer.MilkRenderer.Create(frame.Grid);
+                renderer.UseOffscreen(width, height);
+
+                var now = 0.0;
+                bool Read(float[] destination, TapFormat format, int ahead)
+                {
+                    var frames = destination.Length / format.Channels;
+                    var end = (long)Math.Round(now * rate) + ahead;
+                    for (var f = 0; f < frames; f++)
+                    {
+                        var v = DrumLoop.Sample(end - frames + f, rate);
+                        destination[f * 2] = v;
+                        destination[f * 2 + 1] = v;
+                    }
+                    return true;
+                }
+
+                var inputs = new AudioFool.Core.Visualizer.VisualizerInputs(new AudioFool.Core.Analysis.VisualizerFeed(() => new TapFormat(rate, 2), Read))
+                {
+                    Intensity = intensity,
+                };
+                var director = new AudioFool.Core.Visualizer.SceneDirector([scene], new Random(7));
+                var brightness = new List<double>();
+                var motion = new List<double>();
+                var phase = new List<double>();
+                byte[]? previous = null;
+                double lit = 0;
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+
+                for (var k = 1; k <= seconds * 60; k++)
+                {
+                    now = k * step;
+                    inputs.Next(step, listening: true);
+                    director.Frame(inputs.Input, frame);
+                    renderer.Render(frame);
+                    var pixels = renderer.ReadPixels();
+                    if (previous is not null && now > 4)
+                    {
+                        double sum = 0, change = 0;
+                        var n = 0;
+                        for (var y = 0; y < height; y += 2)
+                            for (var x = 0; x < width; x += 2)
+                            {
+                                var i = (y * width + x) * 4;
+                                var v = (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3.0;
+                                sum += v;
+                                change += Math.Abs(v - (previous[i] + previous[i + 1] + previous[i + 2]) / 3.0);
+                                if (v > 20)
+                                    lit++;
+                                n++;
+                            }
+                        brightness.Add(sum / n);
+                        motion.Add(change / n);
+                        phase.Add(DrumLoop.Phase(now));
+                    }
+                    previous = pixels;
+
+                    if (intensity == 5 && (k == 60 * 4 || k == 60 * 4 + 6))
+                    {
+                        var image = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
+                        var path = $"{Path.ChangeExtension(outPath, null)}-{scene.Name.ToLowerInvariant()}-{(k == 60 * 4 ? "kick" : "after")}.png";
+                        using var stream = File.Create(path);
+                        var encoder = new PngBitmapEncoder();
+                        encoder.Frames.Add(BitmapFrame.Create(image));
+                        encoder.Save(stream);
+                    }
+                }
+
+                var (r2b, swingB) = FoldByBeat(brightness, phase);
+                var (r2m, swingM) = FoldByBeat(motion, phase);
+                var r2 = Math.Max(r2b, r2m);
+                var litShare = 100.0 * lit / Math.Max(1, brightness.Count) / ((width / 2) * (height / 2));
+                Console.WriteLine($"{scene.Name,-7} intensity {intensity,2}: R2 {r2:0.00} (brightness {r2b:0.00}, swing {swingB:0}%; motion {r2m:0.00}, swing {swingM:0}%), " +
+                                  $"mean brightness {brightness.Average():0.0}, {litShare:0}% lit, {inputs.Input.BeatCount} beats in {seconds} s, " +
+                                  $"{sw.Elapsed.TotalMilliseconds / (seconds * 60):0.0} ms a frame with read-back, on {renderer.Adapter}");
+                foreach (var error in renderer.ShaderErrors)
+                    Console.WriteLine($"  {scene.Name}: {error}");
+                if (intensity == 5 && r2 < 0.5)
+                    failures.Add($"{scene.Name} R2 {r2:0.00}");
+                if (inputs.Input.BeatCount < seconds * 2 - 2)
+                    failures.Add($"{scene.Name} at {intensity}: {inputs.Input.BeatCount} beats");
+            }
+        }
+
+        foreach (var line in File.Exists(PlaybackDiagnostics.LogPath) ? File.ReadLines(PlaybackDiagnostics.LogPath) : [])
+            Console.WriteLine("log: " + line);
         Console.WriteLine(failures.Count == 0 ? "ALL OK" : "FAILED: " + string.Join(", ", failures));
         return failures.Count == 0 ? 0 : 1;
     }

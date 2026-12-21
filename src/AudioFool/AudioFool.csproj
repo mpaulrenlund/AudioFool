@@ -8,6 +8,13 @@
     <PackageReference Include="BitMiracle.LibJpeg.NET" Version="1.5.324" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <!--
+      The visualizer draws through Direct3D 11 (session 94). Vortice is managed only:
+      it calls d3d11, dxgi and d3dcompiler_47, which are part of Windows.
+    -->
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.9.0" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
+    <PackageReference Include="Vortice.DXGI" Version="3.9.0" />
   </ItemGroup>
 
   <PropertyGroup>

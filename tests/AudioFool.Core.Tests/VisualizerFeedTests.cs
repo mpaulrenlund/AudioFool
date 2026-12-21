@@ -65,6 +65,21 @@ public class VisualizerFeedTests
     }
 
     [Fact]
+    public void A_lead_centres_the_window_that_far_past_what_is_heard()
+    {
+        // 20 ms at 88.2 kHz is 1,764 of the tap's frames, on top of half a window.
+        var (feed, tap) = Make();
+        feed.LeadSeconds = 0.02;
+        feed.Next(Frame, listening: true);
+        Assert.Equal(1024 * 2 + 1764, tap.LastAhead);
+
+        feed.LeadSeconds = 1;
+        Assert.Equal(VisualizerFeed.MaxLeadSeconds, feed.LeadSeconds);
+        feed.LeadSeconds = -1;
+        Assert.Equal(0, feed.LeadSeconds);
+    }
+
+    [Fact]
     public void Paused_it_feeds_silence_and_the_picture_sinks()
     {
         var (feed, tap) = Make();
