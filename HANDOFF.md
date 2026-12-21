@@ -1,6 +1,6 @@
 # AudioFool — session handoff
 
-Updated 2026-12-14 (session 93: the Spotify import and a Year menu). Read this alongside
+Updated 2026-12-20 (session 94: the visualizer, our own engine). Read this alongside
 `README.md`: the README covers *how the app works*, this covers *where things stand and
 what is open*. How-to and reference notes are in `docs/` (index at the end); read a file
 only when its line says so. What each past session changed, and why, is in
@@ -68,7 +68,13 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
   the user's own YouTube Data API key (DPAPI-encrypted, as History Sync's token).
   Built, installed, committed `e0d6cee`, pushed, **confirmed by the user** ("It works").
   Not in a release yet. Details: `design/progress.md`, README *Genius*.
-- **1,357 tests** pass. **Last release: v0.14.1** (2026-12-08, tag on `563ce68`): the
+- **Session 94 (2026-12-20): the visualizer is back**, our own MilkDrop-style engine
+  (Direct3D 11; Tunnel, Smoke and Rings, each built round the kick; `docs/architecture.md`,
+  *The visualizer*). Built, installed, committed (see `git log`). **Confirmed by the
+  user in shared output: on the beat** (2026-12-21); **in Bit-Perfect it isn't** (open
+  bug, below). Smoke's beat score (0.36) is under the 0.5 bar; Tunnel 0.66, Rings 0.64.
+  Test files: `C:\Users\MarcusRenlund\Music\AudioFool visualizer test\` (delete when done).
+- **1,406 tests** pass. **Last release: v0.14.1** (2026-12-08, tag on `563ce68`): the
   in-app update's fix (every assembly loaded before the swap). v0.14.0 (`6db23ad`) had
   the mini player, cover art for a single song, Keyboard Shortcuts window, Listening
   History's and Statistics' new columns (sessions 86–89).
@@ -99,12 +105,17 @@ hover fine). Session 85, Listening History, confirmed before.
 taller waveform, a single song's cover art); sessions 82–84 and 76–78 (the UI/UX fixes,
 Lyrics, the cover zoom; Statistics' rows, the cover colour).
 
-**Waiting on the user:** which of the UI/UX review's open items to take next (its
+**Waiting on the user:** the rest of their look at the visualizer (step 1); which of the UI/UX review's open items to take next (its
 *Status*, `design/ux-review.md`); which cleanup items to take next (step 4), and whether
 ~14 messages change " - " to " · " (`docs/cleanup-review.md` §9); how the home PC's
 in-app update goes on the next release.
 
-**Known open bugs:** only the small items under step 3. The close X's ignored clicks
+**Known open bugs:** **the visualizer is off the beat in Bit-Perfect** (the user,
+2026-12-21; on the beat with Bit-Perfect off). Not investigated. Suspects, unchecked: the
+exclusive device's buffer against the hearing clock, the 1.5-frame lead, `TryReadHeard`
+failing at the window's far end. Start with a playback.log line of the feed's lead and
+reads in each mode, then the click track in Bit-Perfect. Otherwise only the small items
+under step 3. The close X's ignored clicks
 are caught by the safety net (*The close X: safety net and click log* in
 `docs/architecture.md`; the old step is in `HISTORY.md`, *Retired from HANDOFF.md,
 2026-12-10, session 91*).
@@ -144,6 +155,10 @@ about step 1 (ask; don't re-explain), then which of 2, 3 and 4.
    the menu, and whether the phones cope with the 92 new month files (the phone has no
    Year menu; not asked for).
 1. **Ask the user to try what was checked off-screen only:**
+   - **Session 94, the visualizer** (on the beat in shared, confirmed): does Smoke read as
+     on the beat (under the bar)? Is intensity 5 right? Which scenes stay? Where does it
+     open (it reuses session 58's saved place; unchecked)? MilkDrop presets: later, the
+     user's call after living with the scenes.
    - **Session 89:** the seekbar waveform as tall as Play/Pause; Edit Tags on one song of
      an album with different covers: Choose Image… or Search Internet…, then Save (that
      song's picture only; the bar's cover follows).
@@ -192,10 +207,9 @@ playback on launch, a Last.fm Love button, TAK/DTS playback. Also declined
 (2026-10-07): converting hi-res files to 16-bit to save space. Dropped 2026-10-14:
 noticing a change of the Windows shared format without a restart, lowering memory
 during a scan (FLAC reader skipping PICTURE blocks, `GCConserveMemory`), and code
-signing. The visualizer was removed in session 65 (the user may build one of their own
-later); don't suggest projectM again. Its groundwork in Core is kept; the notes are in
-`HISTORY.md` (*The visualizer and the projectM trial*, and the old step 7 under *Retired
-from HANDOFF.md, 2026-11-11*).
+signing. The visualizer was removed in session 65 and is back since session 94 with our
+own engine; don't suggest projectM again (the trial: `HISTORY.md`, *The visualizer and
+the projectM trial*).
 
 ---
 

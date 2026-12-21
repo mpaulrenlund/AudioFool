@@ -209,6 +209,8 @@ ThemeLab.exe --window rowclick --w 1180 --h 1240 [--artist Nhato]   # double-cli
 ThemeLab.exe --singleinstance 1                # the one-copy handover under a test name: three children at once with a song each, one with none; one batch, four activations (session 59)
 ThemeLab.exe --singleinstance exit             # copies started while the one copy closes: after it lets go (takes over, and a later one reaches the new copy), after its window closed but before it lets go (waits, then takes over; nothing reaches the closing copy), and while its UI thread is busy 1 s (handed over once); "ALL OK" (session 61)
 ThemeLab.exe --window openfiles               # songs opened from Explorer, real library, silent: before the engine is ready, a library song before the library shows, from a search in playlist mode, three at once, a text file (session 59)
+ThemeLab.exe --window visualizer --file drums [--theme dark] [--fullscreen 1]   # the visualizer through the real engine, shared output at volume 0 (silent; "drums" writes a 120 BPM loop to temp, or give an audio file), off-screen: frames a second, beats, the picture read back from the GPU (<out>-picture.png, -next.png), Up's number and its fade, Right's scene, paused, closed and the tap off; "ALL OK" (session 94)
+ThemeLab.exe --window scenescore [--seconds 12] [--size 320x180]   # each scene off-screen on the drum loop in made-up time, every frame read back after the first 4 s: R2 of brightness and of motion against the beat, at intensity 5, 1 and 10; passes at R2 0.5 or more at 5 (session 94). No window, no engine
 ```
 
 

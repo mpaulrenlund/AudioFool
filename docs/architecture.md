@@ -409,3 +409,53 @@ entries for Add Folder bind their commands via
 - **ThemeLab quirk:** an off-screen window lays itself out again at its own height
   (840 px here) whenever the dispatcher runs after a change, whatever `Height` says;
   the case steps the follow and glide by reflection at the render's height instead.
+
+### The visualizer (sessions 58 and 94)
+
+- **The chain:** `AudioEngine.TryReadHeard` (the tap: what the DAC is given, before the
+  volume, numbered as the hearing clock) → `VisualizerFeed` (one window a frame,
+  centred on what is heard plus `LeadSeconds`; the host sets a frame and a half, the
+  time a frame takes to reach the screen) → `TapConverter` (PCM down to 44.1/48 kHz,
+  DoP to PCM) → `LiveSpectrum` (bass, mid, treble against their usual) and
+  `BeatDetector` (the kick) → `VisualizerInputs` (a `SceneInput`: MilkDrop's names
+  plus the beat) → `SceneDirector` (the scenes, a change about once a minute, 3 s
+  blends) → `MilkFrame` (the values, `WarpGrid`, `MilkGeometry`) → `MilkRenderer`
+  (Direct3D 11, in the app). Everything up to `MilkFrame` is in Core and tested.
+- **In MilkDrop 2's terms, so presets could come later:** `MilkValues` are its
+  per-frame variables with its defaults (state.cpp's `CState::Default`); `WarpGrid` is
+  its warp mesh and arithmetic (plugin.cpp's grid, milkdropfs.cpp's
+  `ComputeGridAlphaValues`, from the BSD source in the MilkDrop3 repository), without
+  the half-texel offset and with the motion values scaled from 60 Hz to the real
+  frame time (zoom and stretch as powers, the rest in proportion). A scene is a preset
+  written in C#: per-frame (`Frame`), per-vertex (`Move`), custom shapes, and a comp
+  shader in MilkDrop 2's text (`shader_body { ... }`) that `MilkShaders.Wrap` puts in
+  MilkDrop's environment (sampler_main, GetBlur1, q1 to q32, rad, ang, hue_shader).
+- **MilkDrop's HLSL compiles for Direct3D 11 as written:** d3dcompiler_47 (part of
+  Windows) with `EnableBackwardsCompatibility` takes Direct3D 9's `sampler` and
+  `tex2D`; each such sampler becomes a texture and a sampler at the same slot, under
+  the name declared, so the renderer binds them by name from the shader's reflection
+  (checked in session 94 with a declared `sampler sampler_custom;`). A shader that
+  won't compile is logged (`MilkRenderer.ShaderErrors`) and MilkDrop's own composite is
+  drawn instead.
+- **The picture is kept in floating point** (R16G16B16A16) so trails fade smoothly to
+  black instead of sticking at a last shade; the warp's result is held to 0 to 1, as
+  MilkDrop's 8-bit picture held it. Without that ceiling bright trails piled up past
+  white and stayed there (session 94: Smoke went flat white).
+- **Approximate or missing, to check before reading presets:** the default composite
+  (echo, gamma, brighten, darken, solarize, invert) is redone in one shader from
+  `ShowToUser_NoShaders`; `roam_cos`/`roam_sin`, `slow_roam_*` and `hue_shader` follow
+  MilkDrop's idea, not its numbers; wave modes 0, 6 and 7 only (others drawn as 6); no
+  motion vectors, custom waves, textures by name, 3D noise or blur edge darkening.
+- **Threading:** `VisualizerHost`, an `HwndHost` child window, owns a thread with the
+  renderer, its own feed, the detector and the director. The window sends commands
+  (Right/Left) and plain values (intensity, paused, the cursor). Flip-model swap chain,
+  vsync, at most one frame queued (the frame-latency waitable object). A lost device
+  (a driver update, a GPU reset) is made again, up to three times. WPF can't draw over
+  the child window, so the level number is a `Popup`, as in session 58.
+- **The beat:** `BeatDetector` follows the low end (2nd-order high-pass at 35 Hz,
+  4th-order low-pass at 130 Hz) as one stream across frames, each frame filtering only
+  the sound since the last, in 4 ms blocks. A beat: the last 8 ms at least 2.5 times
+  the power of the 32 ms before, 1.3 times the usual (2 s), and 120 ms after the last.
+  `Kick` dies away over 0.15 s; `KickSoft` rises over 30 ms, for anything that
+  brightens. Tested on a 120 BPM loop at 30, 60 and 144 frames a second, with uneven
+  frames and under loud chords: every kick once, within 25 ms.

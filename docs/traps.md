@@ -220,6 +220,13 @@ Claude's tools run inside the **Claude desktop app's MSIX package**: PowerShell,
   one colour level, at 125% only. Where a theme must render exactly as before, collapse
   an element whose effect can't be seen (the glow's disc does, by a trigger on its
   effect's opacity).
+- **A ThemeLab window placed by the main window lands on the user's screen** (session
+  94). ThemeLab parks the main window off-screen, so a window that centres on it and
+  keeps itself on a monitor (the visualizer) is clamped onto a real one: it showed at
+  the top left for about 13 s, and so did its level popup. Cloak such a window before
+  it is first shown (`VisualizerWindow.MakeQuiet`: `EnsureHandle`, then DWMWA_CLOAK),
+  never open its popups (WPF keeps a popup on a monitor), and have the case stop if it
+  isn't cloaked.
 - **Background shells end with the session** (session 58). A job Claude starts with
   `run_in_background` is stopped, children included, when the conversation closes:
   the beat screen died at 21:40 with three quarters to go. Start anything that runs

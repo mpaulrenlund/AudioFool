@@ -131,11 +131,10 @@ pass. The Bit-Perfect probes, run with the user's OK, pass too: `ratechange` (wa
   `layout.designSize.*`, `playbackBar.nowPlayingZoneRule`, `titleBar.logoSlot.align`,
   `titleBar.search.rightEdge` (could become `$` notes). Both specs call
   `closeHoverIcon` unused, but `MainWindow.xaml.cs:554` sets it.
-- Visualizer groundwork, **kept on purpose**, for the record: `VisualizerFeed`,
-  `LiveSpectrum`, `TapConverter` are used only by tests; `AudioEngine.TapEnabled`,
-  `TapFormat`, `TryReadHeard` have no app callers; `VisualizerFeed.Pcm`, `PcmRate`,
-  `PcmChannels`, `PcmNow` have no references at all; `VisualizerFeed.cs:50` still
-  names projectM.
+- Visualizer groundwork: **in use again** since session 94 (the visualizer, our own
+  engine). `VisualizerFeed`, `LiveSpectrum`, `TapConverter`, the tap and
+  `VisualizerFeed.Pcm` and its siblings all have callers, and the projectM comment
+  is gone.
 - Used only by tests: `GitHubException.IsAuthFailure`/`IsConflict` (the latter's
   comment promises a retry nothing does), `ScanSummary.EntirelyCached`,
   `ScanResult.AnyFolderUnavailable`, `PlayOrder.IsShuffled`/`Order`,

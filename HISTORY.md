@@ -5440,6 +5440,74 @@ longer opens taller than its cards (a second fit once on screen).
   push. Incognito plays (~300) were included as offered, with no objection. Nothing was
   turned down.
 
+### 2026-12-20: session 94, the visualizer, our own engine
+
+- **The request:** "I'd like to explore implementing a Milkdrop type music visualizer
+  as a part of this app. We've tried this before, but I'd like to get this included at
+  this point." Compared, with research agents (projectM left out, as decided in session
+  65): our own engine; MilkDrop 2 Web (Ryan Geiss's WebGPU port of MilkDrop 2.25c,
+  released 2026-12-07, 1,799 presets, `set_pcm` for a host's sound) in WebView2, with
+  butterchurn as the WebGL fallback; the original MilkDrop (MilkDrop3 3.37: WASAPI
+  loopback only, so blind in Bit-Perfect; C++ and DirectX 9 to embed). Recommended and
+  chosen: our own, since any engine playing MilkDrop's presets keeps their loose beat
+  (session 58's measurements). Asked whether MilkDrop presets would work: not in this
+  version (8,251 of the old pack's 9,795 carry their own shader code); the engine is
+  built in MilkDrop's terms so a preset reader can come later.
+- **Built** (Core, tested): `Visualizer/BeatDetector` (the kick: the low end as one
+  stream across frames, 4 ms blocks), `MilkValues` (MilkDrop's per-frame variables and
+  defaults), `WarpGrid` (its grid and arithmetic, checked against its BSD source),
+  `MilkGeometry` (wave modes 0, 6, 7; custom shapes; borders; darken_center),
+  `SceneInput`/`VisualizerInputs`, `Scene` (Tunnel, Smoke, Rings),
+  `SceneDirector`/`MilkFrame`; `VisualizerFeed.LeadSeconds`. App: `Visualizer/MilkShaders`
+  (MilkDrop 2's shader environment), `MilkRenderer` (Direct3D 11 through Vortice 3.9.0),
+  `VisualizerHost` (child window, own thread). Back from `b30812c`, adapted: the window
+  (Right/Left scenes, the level number always a popup), the chip, Ctrl+Shift+F, the
+  settings, the tokens (not the bars'), the Keyboard Shortcuts rows, ThemeLab
+  `--window visualizer`; new ThemeLab `--window scenescore`. Details: docs/architecture.md,
+  *The visualizer*; design/progress.md.
+- **Measured:**
+  - d3dcompiler_47 with backwards compatibility compiles Direct3D 9 `sampler`/`tex2D` for
+    ps_4_0 and ps_5_0, so MilkDrop's HLSL needs no translating.
+  - The beat: every kick of a 120 BPM loop found once, within 25 ms, at 30, 60 and 144
+    frames a second, with uneven frames and under loud chords; hi-hats, chords and a
+    held bass note give none.
+  - The beat score (R², 12 s after 4 s, intensity 5 / 1 / 10): Tunnel 0.66 / 0.56 /
+    0.88, Rings 0.64 / 0.59 / 0.54, **Smoke 0.36 / 0.46 / 0.33, under the 0.5 bar**: its
+    light swells about 25% and its motion about 65% between beat phases, but its slow
+    drift is most of its change. The first run found Smoke flat white (floating-point
+    trails piling past 1): fixed with MilkDrop's 0 to 1 ceiling on the warp; then a soft
+    knee, a calmer swirl, a push and a stronger ripple took it from 0.09 to 0.36.
+  - About 1 ms a frame at 320 × 180 with read-back, on the NVIDIA RTX PRO 500.
+  - ThemeLab `--window visualizer` in both themes and the main window against HEAD: see
+    design/progress.md (ALL OK; only the chip differs). Keyboard Shortcuts: right;
+    ThemeLab's expected groups updated.
+  - **The first check put the visualizer on the user's screen**, top left, for about
+    13 s at 17:32 (no focus taken; its level popup showed twice): it centres on the main
+    window, which ThemeLab keeps off-screen, so it was clamped onto the monitor. Fixed:
+    `VisualizerWindow.MakeQuiet` cloaks it before it is shown and never opens the popup,
+    and ThemeLab stops at once if it isn't cloaked. Re-checked with a window poll every
+    500 ms: nothing on the screen, ALL OK. (docs/traps.md has the trap.)
+  - 1,406 tests (49 new); build 0 warnings; publish 19 files (Vortice is inside the
+    exe).
+- **Installed** with `tools\ship.ps1` (19 files, hashes identical; AudioFool wasn't
+  running). For the user's look: `1 Click every second.wav` and `2 Drum loop 120
+  BPM.wav` in `C:\Users\MarcusRenlund\Music\AudioFool visualizer test\`, outside
+  the library.
+- **The user's look (2026-12-21):** "Something's off", then: "It's on beat now. I had bit
+  perfect turned on. It's on beat when bit perfect is off." So: **on the beat in shared
+  output; off the beat in Bit-Perfect**, an open bug, not investigated (HANDOFF lists the
+  suspects). The log of that look: Direct3D 11 on the NVIDIA chip, 960 × 492, opened at
+  182,182 (session 58's saved place, the same settings key), no errors, no gaps.
+- **The user's calls:** our own engine (recommended) over MilkDrop 2 Web in WebView2
+  (butterchurn as its fallback) and the original MilkDrop (not recommended: blind in
+  Bit-Perfect, C++ and DirectX 9); built in MilkDrop's terms so a preset reader can come
+  later (offered: formula-only presets in about two sessions, shader ones a few more;
+  to decide after living with the scenes). The plan's picks, approved as offered: the
+  chip left of Theme and Ctrl+Shift+F; a scene change about once a minute, Right/Left
+  with no text; each scene its own calm colours (the playing cover's colour offered for
+  a later round); no frame-rate setting. projectM stayed out (session 65's call).
+  Committed on wrap-up.
+
 ## Reference notes retired from the handoff
 
 

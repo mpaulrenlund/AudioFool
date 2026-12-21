@@ -352,6 +352,7 @@ These only apply when AudioFool has focus:
 | **Ctrl+K** | [Lyrics](#lyrics) for the selected song, or the playing one if no song is selected |
 | **Ctrl+D** | Album-art viewer for the playing album, or the selected album if nothing is playing; Ctrl+D again closes it |
 | **Ctrl+U** | Mini player: a small always-on-top window with the playing song, in place of the main window (also in the logo menu). It opens in the main display's bottom-right corner; drag it to move it. Ctrl+U again, a double-click on it, or closing it brings the main window back. Space, the Ctrl+arrows and the other playback keys work in it too |
+| **Ctrl+Shift+F** | The [visualizer](#the-visualizer) (as the status bar's Visualizer button does); again to close it, from either window |
 | **+ / −** (in the album-art viewer) | Zoom in / out at the centre of the cover. **0** shows the whole cover again. Ctrl may be held too, as in a browser |
 
 **Zooming the album-art viewer.** The mouse wheel zooms in and out at the pointer,
@@ -734,6 +735,54 @@ as a double-click would and then jumps.
 Lyrics without timing are shown as written, with nothing lit, and clicking does
 nothing. A line under the lyrics says where they came from. Nothing is ever written to
 your music or its folder.
+
+---
+
+## The visualizer
+
+The status bar's **Visualizer** button (three bars, left of Theme) or **Ctrl+Shift+F**
+opens it in a window of its own; the same again closes it.
+
+It is AudioFool's own, drawn the way MilkDrop draws: each frame is the last one
+zoomed, turned and warped a little and faded, with the waveform and shapes drawn on
+top, which is where the trails, tunnels and smoke come from. Unlike MilkDrop's
+presets, every scene is built round the kick drum: AudioFool finds each kick in what
+you hear (the low end, about 35 to 130 Hz, jumping well above the moment before it)
+and the picture moves on it.
+
+- **Three scenes**, changing about once a minute on a beat, blended over three
+  seconds, each starting in a fresh colour:
+  - **Tunnel:** the picture flows towards you through a ring made of the waveform;
+    each kick speeds the zoom, the edges most, then it eases back.
+  - **Smoke:** a slow swirl drifting upwards with a thin wave through it; each kick
+    pushes it outwards, sends a ripple out from the middle and lifts the light.
+  - **Rings:** each kick releases a ring that spreads and fades while the picture
+    turns slowly; a soft glow in the middle swells with the kick, and the treble
+    sparkles.
+- **Right / Left:** the next or previous scene.
+- **Up / Down:** how hard the beat hits, 1 to 10 (saved). The level shows for a
+  moment in the bottom-right corner.
+- **No strobing:** anything that brightens on a kick rises over 30 ms rather than
+  flashing.
+- **On time.** It draws what is coming out of the speakers, not what the decoder has
+  reached ~200 ms earlier, and reads it a frame and a half ahead: the time a frame
+  takes to reach the screen.
+- **It never touches the audio.** It reads a copy of what is sent to the DAC, taken
+  before the volume (so turning down doesn't shrink it), and only while the window is
+  open. In Bit-Perfect the DAC still gets exactly the same samples, DSD over PCM
+  included.
+- **DSD looks like the CD.** DoP is unwrapped and filtered back to PCM for the
+  picture, and everything above 20 kHz is left out, so DSD's ultrasonic noise and
+  hi-res content up there don't make it busier.
+- **Fullscreen:** double-click the picture or press **Alt+Enter**; again, or
+  **Escape**, to come back. It covers the monitor it is on, hides the cursor after
+  3 s still, and keeps the display awake while music plays. Unplug that monitor and
+  it comes back as a window. Escape in a window closes it.
+- **Playback keys work in it too:** Space, Ctrl+Left/Right, Ctrl+Up/Down, Ctrl+M,
+  Ctrl+L, Ctrl+S, Ctrl+E, Ctrl+B and Ctrl+T.
+- **Drawing:** Direct3D 11 on the graphics chip Windows gives AudioFool (Windows' own
+  software renderer if there is none), on a thread of its own, at the monitor's
+  refresh rate. Nothing is drawn while the window is minimised or the PC is locked.
 
 ---
 
