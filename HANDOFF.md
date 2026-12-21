@@ -1,6 +1,6 @@
 # AudioFool — session handoff
 
-Updated 2026-12-20 (session 94: the visualizer, our own engine). Read this alongside
+Updated 2026-12-21 (session 95: the visualizer's timing in Bit-Perfect). Read this alongside
 `README.md`: the README covers *how the app works*, this covers *where things stand and
 what is open*. How-to and reference notes are in `docs/` (index at the end); read a file
 only when its line says so. What each past session changed, and why, is in
@@ -52,17 +52,6 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
 
 ## State at handoff
 
-- **Session 90 (2026-12-10):** a cleanup review of the whole app,
-  **`docs/cleanup-review.md`** (ranked, with what's fixed), and four fixes from it,
-  committed `f17f2fa`, installed, **confirmed by the user** (session 91): Pause, Next, Stop or a
-  save at the exact end of a song froze the app for good (*The END sync and the engine's
-  lock*, `docs/architecture.md`); the X during a save of the playing song started it
-  again; song rewrites now on the disk before the swap; background faults logged. Also
-  installed with it: `4270b74` (the X silences the music at once).
-- **Session 91 (2026-12-10):** the cleanup review's quick sweep (dead code incl.
-  `ScanOnStartup`, the one warning, one HttpClient setup `AppHttp`, failed saves logged,
-  the flaky-test fix): `docs/cleanup-review.md`, top. Build 0 warnings. Installed
-  (19 files, hashes identical); nothing in it shows on screen.
 - **Session 92 (2026-12-14):** the phone's YOUTUBE COMMENTS, ported to the Genius
   window (the 20 most-liked on the video Genius links), with **Settings › YouTube…** for
   the user's own YouTube Data API key (DPAPI-encrypted, as History Sync's token).
@@ -74,6 +63,13 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
   user in shared output: on the beat** (2026-12-21); **in Bit-Perfect it isn't** (open
   bug, below). Smoke's beat score (0.36) is under the 0.5 bar; Tunnel 0.66, Rings 0.64.
   Test files: `C:\Users\MarcusRenlund\Music\AudioFool visualizer test\` (delete when done).
+- **Session 95 (2026-12-21): the Bit-Perfect timing.** A silent probe (ThemeLab
+  `--window heardclock`) found AudioFool's side the same in both modes; the
+  difference is after the sound leaves the app, which it can't see. So a **timing
+  nudge, `[` / `]`**, 5 ms a press, ±90 ms, kept apart for shared and Bit-Perfect (the
+  user's call: permanent, per mode). Built, 1,414 tests, ThemeLab `--window visualizer`
+  ALL OK both themes, installed (19 files, hashes identical). **Not committed; the
+  user hasn't set it yet** (step 1). Details: `design/progress.md`, `docs/architecture.md`.
 - **1,406 tests** pass. **Last release: v0.14.1** (2026-12-08, tag on `563ce68`): the
   in-app update's fix (every assembly loaded before the swap). v0.14.0 (`6db23ad`) had
   the mini player, cover art for a single song, Keyboard Shortcuts window, Listening
@@ -110,11 +106,10 @@ Lyrics, the cover zoom; Statistics' rows, the cover colour).
 ~14 messages change " - " to " · " (`docs/cleanup-review.md` §9); how the home PC's
 in-app update goes on the next release.
 
-**Known open bugs:** **the visualizer is off the beat in Bit-Perfect** (the user,
-2026-12-21; on the beat with Bit-Perfect off). Not investigated. Suspects, unchecked: the
-exclusive device's buffer against the hearing clock, the 1.5-frame lead, `TryReadHeard`
-failing at the window's far end. Start with a playback.log line of the feed's lead and
-reads in each mode, then the click track in Bit-Perfect. Otherwise only the small items
+**Known open bugs:** **the visualizer off the beat in Bit-Perfect**: answered in
+session 95 by the timing nudge (above), waiting on the user to set it with the click
+track. The suspects are ruled out by measurement (the buffer, the reads, a stepped
+clock: `docs/architecture.md`, *The timing nudge*). Otherwise only the small items
 under step 3. The close X's ignored clicks
 are caught by the safety net (*The close X: safety net and click log* in
 `docs/architecture.md`; the old step is in `HISTORY.md`, *Retired from HANDOFF.md,
@@ -155,6 +150,9 @@ about step 1 (ask; don't re-explain), then which of 2, 3 and 4.
    the menu, and whether the phones cope with the 92 new month files (the phone has no
    Year menu; not asked for).
 1. **Ask the user to try what was checked off-screen only:**
+   - **Session 95, the timing nudge:** with the click track, Bit-Perfect on, press `[`
+     or `]` until the picture lands on the clicks; then the same with it off. Which
+     way, and how far, each needed (the visualizer's close line in playback.log has both).
    - **Session 94, the visualizer** (on the beat in shared, confirmed): does Smoke read as
      on the beat (under the bar)? Is intensity 5 right? Which scenes stay? Where does it
      open (it reuses session 58's saved place; unchecked)? MilkDrop presets: later, the

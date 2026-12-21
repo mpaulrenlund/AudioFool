@@ -32,7 +32,8 @@ namespace AudioFool;
 /// bar hidden, the cursor hidden after a few seconds still and the display kept
 /// awake while music plays; again, or Escape, to come back. Escape in a window, or
 /// Ctrl+Shift+F, closes it. Up and Down set how hard the beat hits, shown as a number
-/// that fades; Right and Left change the scene. The main window's playback
+/// that fades; Right and Left change the scene; [ and ] move the picture 5 ms earlier
+/// or later, kept apart for shared output and Bit-Perfect. The main window's playback
 /// shortcuts work here too.
 /// </para>
 /// </summary>
@@ -76,7 +77,12 @@ public partial class VisualizerWindow : FluentWindow
         _levelFade = TimeSpan.FromMilliseconds(n["visualizer.levelFadeMs"]);
         _levelMargin = n["visualizer.levelMargin"];
 
-        _host = new VisualizerHost(engine) { Intensity = viewModel.VisualizerIntensity };
+        _host = new VisualizerHost(engine)
+        {
+            Intensity = viewModel.VisualizerIntensity,
+            DelayMs = viewModel.VisualizerDelayMs(bitPerfect: false),
+            DelayBitPerfectMs = viewModel.VisualizerDelayMs(bitPerfect: true),
+        };
         _host.DoubleClicked += ToggleFullscreen;
         _host.MouseMoved += HostMouseMoved;
         Picture.Children.Add(_host);
@@ -201,7 +207,8 @@ public partial class VisualizerWindow : FluentWindow
         _awakeTimer.Stop();
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
-        PlaybackDiagnostics.Note($"visualizer: closed after {_host.FramesDrawn} frames, {_host.Beats} beats");
+        PlaybackDiagnostics.Note($"visualizer: closed after {_host.FramesDrawn} frames, {_host.Beats} beats; " +
+                                 $"nudge {DelayText(_host.DelayMs)} shared, {DelayText(_host.DelayBitPerfectMs)} Bit-Perfect");
         base.OnClosed(e);
     }
 
@@ -385,6 +392,45 @@ public partial class VisualizerWindow : FluentWindow
 
         base.OnPreviewKeyDown(e);
     }
+
+    /// <summary>
+    /// [ and ] as typed, whatever the keyboard layout (AltGr+8 and 9 on a Swedish
+    /// one): the timing nudge. Taken from the text rather than the key, as the
+    /// window has no text boxes to type into.
+    /// </summary>
+    protected override void OnPreviewTextInput(TextCompositionEventArgs e)
+    {
+        if (e.Text is "[" or "]")
+        {
+            StepDelay(e.Text == "]" ? DelayStepMs : -DelayStepMs);
+            e.Handled = true;
+        }
+
+        base.OnPreviewTextInput(e);
+    }
+
+    /// <summary>How far one press of [ or ] moves the picture.</summary>
+    public const int DelayStepMs = 5;
+
+    /// <summary>
+    /// The picture <paramref name="milliseconds"/> later (below 0: earlier), for the
+    /// way the DAC is open now (shared or Bit-Perfect, each kept), saved, and the
+    /// new nudge shown for a moment with the mode it is for: "Bit-Perfect · -15 ms".
+    /// </summary>
+    public void StepDelay(int milliseconds)
+    {
+        var bitPerfect = _engine.HeardThroughExclusive;
+        var kept = _viewModel.SetVisualizerDelayMs(bitPerfect, _viewModel.VisualizerDelayMs(bitPerfect) + milliseconds);
+        if (bitPerfect)
+            _host.DelayBitPerfectMs = kept;
+        else
+            _host.DelayMs = kept;
+        ShowLevel($"{(bitPerfect ? "Bit-Perfect" : "Shared")} · {DelayText(kept)}");
+    }
+
+    /// <summary>"+15 ms", "-15 ms", "0 ms".</summary>
+    private static string DelayText(int milliseconds) =>
+        milliseconds.ToString("+0;-0;0", CultureInfo.InvariantCulture) + " ms";
 
     /// <summary>The beat a step harder or softer, saved, and the new level shown for a moment.</summary>
     public void StepIntensity(int step)

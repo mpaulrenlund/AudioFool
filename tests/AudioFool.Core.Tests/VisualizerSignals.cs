@@ -64,9 +64,12 @@ internal static class Drums
     /// stereo frames centred on each video frame's moment, <paramref name="fps"/> a
     /// second (with up to <paramref name="jitter"/> of each frame's time either way),
     /// for <paramref name="seconds"/>. Returns when each beat fell.
+    /// <paramref name="step"/> above 0 is a hearing clock that moves in steps that
+    /// long, as an exclusive device's does (it takes its sound a period at a time):
+    /// the window's centre stays put between steps while the frames' time runs on.
     /// </summary>
     public static List<double> Beats(BeatDetector detector, Func<long, float> signal, double fps, double seconds,
-        double jitter = 0, double from = 0)
+        double jitter = 0, double from = 0, double step = 0)
     {
         const int half = 1024;
         var window = new float[half * 2 * 2];
@@ -78,7 +81,8 @@ internal static class Drums
             var t = from + k / fps + (k > 1 ? (random.NextDouble() * 2 - 1) * jitter : 0);
             if (t > from + seconds)
                 break;
-            var centre = (long)Math.Round(t * Rate);
+            var heardAt = step > 0 ? Math.Floor(t / step) * step : t;
+            var centre = (long)Math.Round(heardAt * Rate);
             for (var i = 0; i < half * 2; i++)
             {
                 var v = signal(centre - half + i);

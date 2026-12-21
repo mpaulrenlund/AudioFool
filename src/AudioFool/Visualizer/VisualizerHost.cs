@@ -37,6 +37,8 @@ public sealed class VisualizerHost : HwndHost
     private volatile int _width = 1;
     private volatile int _height = 1;
     private volatile int _intensity = LiveSpectrum.DefaultIntensity;
+    private volatile int _delayMs;
+    private volatile int _delayBitPerfectMs;
     private IntPtr _hwnd;
     private long _framesDrawn;
     private long _beats;
@@ -67,6 +69,23 @@ public sealed class VisualizerHost : HwndHost
     {
         get => _intensity;
         set => _intensity = Math.Clamp(value, LiveSpectrum.LowestIntensity, LiveSpectrum.HighestIntensity);
+    }
+
+    /// <summary>
+    /// The timing nudge, in ms, in shared output and in Bit-Perfect: above 0 the
+    /// picture comes that much later, below 0 earlier. The one for the way the DAC
+    /// is open is used each frame, so toggling Bit-Perfect switches it.
+    /// </summary>
+    public int DelayMs
+    {
+        get => _delayMs;
+        set => _delayMs = value;
+    }
+
+    public int DelayBitPerfectMs
+    {
+        get => _delayBitPerfectMs;
+        set => _delayBitPerfectMs = value;
     }
 
     /// <summary>Frames drawn so far, beats found, the scene showing and the GPU: for ThemeLab and the log.</summary>
@@ -209,8 +228,12 @@ public sealed class VisualizerHost : HwndHost
             if (seconds > 0)
                 frameSeconds += (Math.Min(seconds, 0.05) - frameSeconds) * 0.05;
 
-            // The sound heard when this frame reaches the screen, a frame and a half from now.
-            inputs.Feed.LeadSeconds = Math.Clamp(frameSeconds * LeadFrames, 0.008, 0.05);
+            // The sound heard when this frame reaches the screen, a frame and a half from
+            // now, less the user's nudge for this way of reaching the DAC: what the
+            // device reports leaves out the time the sound takes after it (Windows'
+            // mixer in shared output), which differs between the two (2026-12-21).
+            var delay = _engine.HeardThroughExclusive ? _delayBitPerfectMs : _delayMs;
+            inputs.Feed.LeadSeconds = Math.Clamp(frameSeconds * LeadFrames, 0.008, 0.05) - delay / 1000.0;
             inputs.Intensity = _intensity;
             inputs.Next(seconds, _engine.State == PlaybackState.Playing);
             director.Frame(inputs.Input, frame);

@@ -6410,3 +6410,20 @@ and 3, and next step 2's items for sessions 86–88 and 90:
 
    Answered in session 91: no ignored click since, and the buttons still highlight. If
    it is reported again, the `titlebar:` reading above is the place to start.
+
+### Retired from HANDOFF.md, 2026-12-21, session 95
+
+Moved here word for word to keep HANDOFF.md under 15 KB; both confirmed by the user
+(session 91). From *State at handoff*:
+
+- **Session 90 (2026-12-10):** a cleanup review of the whole app,
+  **`docs/cleanup-review.md`** (ranked, with what's fixed), and four fixes from it,
+  committed `f17f2fa`, installed, **confirmed by the user** (session 91): Pause, Next, Stop or a
+  save at the exact end of a song froze the app for good (*The END sync and the engine's
+  lock*, `docs/architecture.md`); the X during a save of the playing song started it
+  again; song rewrites now on the disk before the swap; background faults logged. Also
+  installed with it: `4270b74` (the X silences the music at once).
+- **Session 91 (2026-12-10):** the cleanup review's quick sweep (dead code incl.
+  `ScanOnStartup`, the one warning, one HttpClient setup `AppHttp`, failed saves logged,
+  the flaky-test fix): `docs/cleanup-review.md`, top. Build 0 warnings. Installed
+  (19 files, hashes identical); nothing in it shows on screen.

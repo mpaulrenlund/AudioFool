@@ -2663,6 +2663,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>The visualizer's timing nudge in ms for Bit-Perfect or shared output (above 0: the picture later).</summary>
+    public int VisualizerDelayMs(bool bitPerfect) =>
+        bitPerfect ? _settings.VisualizerDelayBitPerfectMs : _settings.VisualizerDelayMs;
+
+    /// <summary>Sets one mode's nudge, saved when it changes; returns it as kept (within ±90 ms).</summary>
+    public int SetVisualizerDelayMs(bool bitPerfect, int milliseconds)
+    {
+        if (VisualizerDelayMs(bitPerfect) != milliseconds)
+        {
+            if (bitPerfect)
+                _settings.VisualizerDelayBitPerfectMs = milliseconds;
+            else
+                _settings.VisualizerDelayMs = milliseconds;
+            _settings.Save();
+        }
+        return VisualizerDelayMs(bitPerfect);
+    }
+
     /// <summary>
     /// Off, All or One. A three-way cycle rather than a checkbox, which is what
     /// the single button in the transport row can express.

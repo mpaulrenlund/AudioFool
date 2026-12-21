@@ -767,6 +767,12 @@ and the picture moves on it.
 - **On time.** It draws what is coming out of the speakers, not what the decoder has
   reached ~200 ms earlier, and reads it a frame and a half ahead: the time a frame
   takes to reach the screen.
+- **[ / ]:** the picture 5 ms earlier or later, up to 90 ms either way, saved. The
+  sound takes a different time to reach your ears in Bit-Perfect than through
+  Windows' mixer, and AudioFool can't measure that part, so each is kept apart: set
+  it with Bit-Perfect on and again with it off. The popup says which ("Bit-Perfect ·
+  -15 ms"). The keys go by the character typed, so AltGr+8 and 9 work on a Swedish
+  keyboard.
 - **It never touches the audio.** It reads a copy of what is sent to the DAC, taken
   before the volume (so turning down doesn't shrink it), and only while the window is
   open. In Bit-Perfect the DAC still gets exactly the same samples, DSD over PCM

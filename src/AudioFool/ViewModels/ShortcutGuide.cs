@@ -56,6 +56,7 @@ public static class ShortcutGuide
                 new("Escape", "Leave fullscreen, or close it"),
                 new("Up / Down", "The beat hits harder / softer"),
                 new("Right / Left", "Next / previous scene"),
+                new("[ / ]", "The picture 5 ms earlier / later, kept for Bit-Perfect and shared apart"),
                 new("Space, Ctrl+arrows and the rest", "Playback, as in the main window"),
             ]),
         ];

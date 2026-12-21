@@ -787,16 +787,25 @@ public sealed class AudioEngine : IFileHolder, IDisposable
     /// <paramref name="destination"/>, the newest last, as the device was given
     /// them before the volume (DoP stays DoP). <paramref name="framesAhead"/> moves
     /// the window that far past what is heard, into what the device holds but
-    /// hasn't played (up to its ~200 ms), so a window can be centred on now. False
-    /// when they can't be had: the tap off or just turned on, the device reopened,
-    /// or the device unable to say what it holds. Any thread.
+    /// hasn't played (up to its ~200 ms), so a window can be centred on now; below 0
+    /// it moves it back into what has been played (up to ~3/4 s). False when they
+    /// can't be had: the tap off or just turned on, the device reopened, the device
+    /// unable to say what it holds, or the window past what the tap holds. Any thread.
     /// </summary>
     public bool TryReadHeard(float[] destination, TapFormat format, int framesAhead = 0)
     {
         var generation = _heard.Generation;
         var frame = HeardFrame();
-        return frame >= 0 && _tap.TryRead(frame + Math.Max(0, framesAhead), destination, format) && _heard.Generation == generation;
+        return frame >= 0 && _tap.TryRead(frame + framesAhead, destination, format) && _heard.Generation == generation;
     }
+
+    /// <summary>
+    /// Whether the sound goes to the DAC exclusively (Bit-Perfect): the device open
+    /// now, or with none open, the mode chosen. Read without the engine's lock, for
+    /// the visualizer's thread every frame (its timing nudge is kept per mode).
+    /// </summary>
+    public bool HeardThroughExclusive =>
+        Volatile.Read(ref _output) is { } output ? output.Mode == OutputMode.Exclusive : _requestedMode == OutputMode.Exclusive;
 
     public TimeSpan Duration
     {

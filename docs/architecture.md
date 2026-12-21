@@ -415,7 +415,7 @@ entries for Add Folder bind their commands via
 - **The chain:** `AudioEngine.TryReadHeard` (the tap: what the DAC is given, before the
   volume, numbered as the hearing clock) → `VisualizerFeed` (one window a frame,
   centred on what is heard plus `LeadSeconds`; the host sets a frame and a half, the
-  time a frame takes to reach the screen) → `TapConverter` (PCM down to 44.1/48 kHz,
+  time a frame takes to reach the screen, less the user's nudge, below) → `TapConverter` (PCM down to 44.1/48 kHz,
   DoP to PCM) → `LiveSpectrum` (bass, mid, treble against their usual) and
   `BeatDetector` (the kick) → `VisualizerInputs` (a `SceneInput`: MilkDrop's names
   plus the beat) → `SceneDirector` (the scenes, a change about once a minute, 3 s
@@ -454,8 +454,21 @@ entries for Add Folder bind their commands via
   the child window, so the level number is a `Popup`, as in session 58.
 - **The beat:** `BeatDetector` follows the low end (2nd-order high-pass at 35 Hz,
   4th-order low-pass at 130 Hz) as one stream across frames, each frame filtering only
-  the sound since the last, in 4 ms blocks. A beat: the last 8 ms at least 2.5 times
-  the power of the 32 ms before, 1.3 times the usual (2 s), and 120 ms after the last.
+  the sound since the last, in 4 ms blocks. It takes the frame's time as the distance
+  the window moved; a hearing clock that moves in steps (Bit-Perfect's, ±5 ms, still
+  for 28 of 577 frames at 144 Hz) changes nothing: tested with 5 and 10 ms steps.
+  A beat: the last 8 ms at least 2.5 times the power of the 32 ms before, 1.3 times the usual (2 s), and 120 ms after the last.
   `Kick` dies away over 0.15 s; `KickSoft` rises over 30 ms, for anything that
   brightens. Tested on a 120 BPM loop at 30, 60 and 144 frames a second, with uneven
   frames and under loud chords: every kick once, within 25 ms.
+- **The timing nudge ([ and ], session 95):** what the device says it holds is all
+  AudioFool can see. The time after that (Windows' mixer and any sound "enhancements"
+  in shared output; nothing between AudioFool and the DAC in Bit-Perfect) is
+  invisible to it, and differs between the two: the picture was on the beat in shared
+  and off it in Bit-Perfect, with AudioFool's side measured the same in both (ThemeLab
+  `--window heardclock`: no failed reads, the queue 208–218 ms shared and 169–199 ms
+  exclusive, both as the hearing clock counts it). So the user sets it by eye, per
+  mode (`VisualizerDelayMs`, `VisualizerDelayBitPerfectMs`, ±90 ms), and the host takes
+  the one for the way the DAC is open each frame (`AudioEngine.HeardThroughExclusive`,
+  read without the engine's lock). A later picture is a negative lead: the window is
+  read from what was played (`TryReadHeard` takes a negative lead; the tap keeps ~3/4 s).

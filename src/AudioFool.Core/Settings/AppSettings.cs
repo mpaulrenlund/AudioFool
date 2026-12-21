@@ -141,6 +141,33 @@ public sealed class AppSettings
     private int _visualizerIntensity = Analysis.LiveSpectrum.DefaultIntensity;
 
     /// <summary>
+    /// The visualizer's timing nudge in shared output, in ms: above 0 the picture
+    /// comes that much later, below 0 earlier; [ and ] change it in its window. Kept
+    /// apart from Bit-Perfect's (<see cref="VisualizerDelayBitPerfectMs"/>): the sound
+    /// takes a different time to reach the ears in each (2026-12-21). Brought within
+    /// ±<see cref="VisualizerDelayMaxMs"/>.
+    /// </summary>
+    public int VisualizerDelayMs
+    {
+        get => _visualizerDelayMs;
+        set => _visualizerDelayMs = Math.Clamp(value, -VisualizerDelayMaxMs, VisualizerDelayMaxMs);
+    }
+
+    private int _visualizerDelayMs;
+
+    /// <summary>The same in Bit-Perfect.</summary>
+    public int VisualizerDelayBitPerfectMs
+    {
+        get => _visualizerDelayBitPerfectMs;
+        set => _visualizerDelayBitPerfectMs = Math.Clamp(value, -VisualizerDelayMaxMs, VisualizerDelayMaxMs);
+    }
+
+    private int _visualizerDelayBitPerfectMs;
+
+    /// <summary>How far the nudge goes either way: the feed's reach (<see cref="Analysis.VisualizerFeed.MaxLeadSeconds"/>), less the screen's own lead.</summary>
+    public const int VisualizerDelayMaxMs = 90;
+
+    /// <summary>
     /// Where the visualizer window was when it last closed (as a window, not
     /// fullscreen); null until it has been closed once.
     /// </summary>

@@ -58,4 +58,30 @@ public class VisualizerSettingTests
         Assert.Equal(expected, settings.VisualizerIntensity);
         Assert.Equal(0.5, settings.Volume);
     }
+
+    [Fact]
+    public void The_timing_nudges_are_0_when_missing_and_kept_apart_per_mode()
+    {
+        var missing = JsonSerializer.Deserialize<AppSettings>("""{"Volume":1.0}""")!;
+        Assert.Equal(0, missing.VisualizerDelayMs);
+        Assert.Equal(0, missing.VisualizerDelayBitPerfectMs);
+
+        var json = JsonSerializer.Serialize(new AppSettings { VisualizerDelayMs = 10, VisualizerDelayBitPerfectMs = -25 });
+        var back = JsonSerializer.Deserialize<AppSettings>(json)!;
+        Assert.Equal(10, back.VisualizerDelayMs);
+        Assert.Equal(-25, back.VisualizerDelayBitPerfectMs);
+    }
+
+    [Theory]
+    [InlineData(500, AppSettings.VisualizerDelayMaxMs)]
+    [InlineData(-500, -AppSettings.VisualizerDelayMaxMs)]
+    [InlineData(-40, -40)]
+    public void A_timing_nudge_out_of_range_is_brought_in(int saved, int expected)
+    {
+        var settings = JsonSerializer.Deserialize<AppSettings>(
+            $$"""{"VisualizerDelayMs":{{saved}},"VisualizerDelayBitPerfectMs":{{saved}}}""")!;
+
+        Assert.Equal(expected, settings.VisualizerDelayMs);
+        Assert.Equal(expected, settings.VisualizerDelayBitPerfectMs);
+    }
 }

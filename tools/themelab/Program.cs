@@ -266,7 +266,7 @@ internal static partial class Program
 
         // --window queue plays for real, and the engine posts its events to the
         // context it is built on - as the app's does - so it needs one first.
-        if (which is "queue" or "clicks" or "seek" or "rowclick" or "openfiles" or "analysis" or "clear" or "waveform" or "device" or "splice" or "ratechange" or "lend" or "playbackfixes" or "themeswitch" or "queueend" or "visualizer" || Arg(args, "--qualitycheck") is not null
+        if (which is "queue" or "clicks" or "seek" or "rowclick" or "openfiles" or "analysis" or "clear" or "waveform" or "device" or "splice" or "ratechange" or "lend" or "heardclock" or "playbackfixes" or "themeswitch" or "queueend" or "visualizer" || Arg(args, "--qualitycheck") is not null
             || Arg(args, "--restoreplay") is not null)
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
 
@@ -1723,6 +1723,17 @@ internal static partial class Program
         // Then the same from stopped. "ALL OK". Takes the DAC for a few seconds.
         if (which == "lend")
             return RunLend(engine, runtime);
+
+        // --window heardclock: the hearing clock and the visualizer's reads, shared
+        // and then exclusive, through the real engine and default device on digital
+        // silence (2026-12-21, the visualizer off the beat in Bit-Perfect). Prints
+        // what the device says it holds, how smoothly the heard frame moves, and how
+        // often the feed's read fails at 144 frames a second. Takes the DAC ~12 s.
+        if (which == "heardclock")
+            return RunHeardClock(engine, runtime,
+                Arg(args, "--fps") is { } fpsText ? double.Parse(fpsText, CultureInfo.InvariantCulture) : 144,
+                Arg(args, "--delay") is { } delayText ? int.Parse(delayText, CultureInfo.InvariantCulture) : 0,
+                sharedOnly: Arg(args, "--shared") is "1");
 
         // --window playbackfixes (session 67): the playback batch through the real
         // engine and default device, on digital silence only (WAVs and a DSF of
@@ -8290,6 +8301,97 @@ internal static partial class Program
         return 0;
     }
 
+    /// <summary>
+    /// --window heardclock: see the call. For each mode, ~4 s of 144 Hz frames as the
+    /// visualizer's thread makes them: the device's queue (ms), the heard frame's
+    /// step per frame and its distance from a straight line, and the feed's reads.
+    /// </summary>
+    private static int RunHeardClock(AudioEngine engine, BassRuntime runtime, double fps, int delayMs, bool sharedOnly)
+    {
+        AudioFool.Core.Playback.PlaybackDiagnostics.LogPath =
+            Path.Combine(Path.GetTempPath(), "themelab-heardclock-" + Guid.NewGuid().ToString("N")[..8] + ".log");
+        var ready = runtime.Initialise();
+        Console.WriteLine($"init {ready} {runtime.InitError}, exclusive {runtime.SupportsExclusive}, rates {string.Join(",", runtime.ExclusiveRates)}");
+
+        var dir = Path.Combine(Path.GetTempPath(), "themelab-heardclock-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        var file = WriteSilentWav(Path.Combine(dir, "Silence 44100.wav"), 44100, seconds: 8);
+        var tracks = new List<Track> { AudioFool.Core.Library.TagReader.Read(file) };
+
+        // Internals by reflection (a dev tool): the heard frame and the device's queue.
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        var heardFrame = typeof(AudioEngine).GetMethod("HeardFrame", flags)!;
+        var outputField = typeof(AudioEngine).GetField("_output", flags)!;
+        long Heard() => (long)heardFrame.Invoke(engine, null)!;
+        long Queued() => outputField.GetValue(engine) is { } chain
+            ? (long)chain.GetType().GetProperty("QueuedFrames")!.GetValue(chain)!
+            : -1;
+
+        var modes = !sharedOnly && runtime.SupportsExclusive && runtime.ExclusiveRates.Contains(44100)
+            ? new[] { OutputMode.Shared, OutputMode.Exclusive }
+            : new[] { OutputMode.Shared };
+        foreach (var mode in modes)
+        {
+            engine.OutputMode = mode;
+            engine.TapEnabled = true;
+            var played = engine.Play(tracks, 0);
+            Settle(1000);
+            Console.WriteLine($"{mode}: play {played}, bit-perfect {engine.IsBitPerfect}, output '{engine.OutputDescription}'");
+
+            var feed = AudioFool.Core.Analysis.VisualizerFeed.For(engine);
+            // As VisualizerHost sets it, with --delay as the user's nudge (ms, above 0 later).
+            feed.LeadSeconds = Math.Clamp(1.5 / fps, 0.008, 0.05) - delayMs / 1000.0;
+            var rate = 44100.0;
+            var frame = 1 / fps;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var times = new List<double>();
+            var heards = new List<long>();
+            var queues = new List<long>();
+            var failed = 0;
+            var frames = 0;
+            var next = 0.0;
+            while (clock.Elapsed.TotalSeconds < 4)
+            {
+                while (clock.Elapsed.TotalSeconds < next)
+                    Thread.SpinWait(50);
+                next += frame;
+                var t = clock.Elapsed.TotalSeconds;
+                var h = Heard();
+                var q = Queued();
+                feed.Next(frame, listening: true);
+                frames++;
+                if (!feed.Heard)
+                    failed++;
+                times.Add(t);
+                heards.Add(h);
+                queues.Add(q);
+            }
+
+            // A straight line through (time, heard frame): slope and the worst miss.
+            var valid = Enumerable.Range(0, times.Count).Where(i => heards[i] >= 0).ToList();
+            double mt = valid.Average(i => times[i]), mh = valid.Average(i => (double)heards[i]);
+            var slope = valid.Sum(i => (times[i] - mt) * (heards[i] - mh)) / valid.Sum(i => (times[i] - mt) * (times[i] - mt));
+            var misses = valid.Select(i => (heards[i] - (mh + slope * (times[i] - mt))) / rate * 1000).ToList();
+            var steps = valid.Skip(1).Select(i => (heards[i] - heards[i - 1]) / rate * 1000).ToList();
+            var queueMs = queues.Where(q => q >= 0).Select(q => q / rate * 1000).ToList();
+            static string Spread(List<double> v) => v.Count == 0 ? "none" : $"min {v.Min():0.0}, mean {v.Average():0.0}, max {v.Max():0.0}";
+
+            Console.WriteLine($"  frames {frames}, the feed's read failed {failed} ({100.0 * failed / Math.Max(1, frames):0.0}%), heard unknown {times.Count - valid.Count}");
+            Console.WriteLine($"  queue ms: {Spread(queueMs)}");
+            Console.WriteLine($"  heard slope {slope / rate:0.0000} of real time; off a straight line ms: {Spread(misses)}");
+            Console.WriteLine($"  heard step per frame ms (one frame {frame * 1000:0.00}): {Spread(steps)}; standing still {steps.Count(s => s == 0)}");
+            Console.WriteLine($"  lead {feed.LeadSeconds * 1000:0.0} ms: the feed reads up to {(1024 + Math.Round(feed.LeadSeconds * rate)) / rate * 1000:0.0} ms past what is heard");
+
+            engine.Stop();
+            Settle(500);
+        }
+
+        engine.OutputMode = OutputMode.Shared;
+        engine.TapEnabled = false;
+        Directory.Delete(dir, recursive: true);
+        return 0;
+    }
+
     private static int RunLend(AudioEngine engine, BassRuntime runtime)
     {
         // Never the real playback.log (see HANDOFF, Claude's shells and AppData).
@@ -8752,6 +8854,24 @@ internal static partial class Program
             if (window.LevelText is not null)
                 failures.Add("the number didn't fade");
             window.StepIntensity(-1);
+
+            // ] then [: the timing nudge for the mode the DAC is open in, saved and
+            // shown with that mode; the other mode's left alone.
+            var bitPerfect = engine.HeardThroughExclusive;
+            var otherBefore = vm.VisualizerDelayMs(!bitPerfect);
+            var delayBefore = vm.VisualizerDelayMs(bitPerfect);
+            window.StepDelay(+VisualizerWindow.DelayStepMs);
+            Settle(150);
+            var delayAfter = vm.VisualizerDelayMs(bitPerfect);
+            var hostDelay = bitPerfect ? host.DelayBitPerfectMs : host.DelayMs;
+            var expectedText = $"{(bitPerfect ? "Bit-Perfect" : "Shared")} · {(delayAfter > 0 ? "+" : "")}{delayAfter} ms";
+            Console.WriteLine($"]: nudge {delayBefore} -> {delayAfter} ms (host {hostDelay}), the popup reads '{window.LevelText}'");
+            if (delayAfter != Math.Min(AppSettings.VisualizerDelayMaxMs, delayBefore + VisualizerWindow.DelayStepMs) || hostDelay != delayAfter
+                || window.LevelText != expectedText || vm.VisualizerDelayMs(!bitPerfect) != otherBefore)
+                failures.Add("]");
+            window.StepDelay(-VisualizerWindow.DelayStepMs);
+            if (vm.VisualizerDelayMs(bitPerfect) != delayBefore)
+                failures.Add("[");
 
             // Right: another scene, blended in.
             var before = host.Scene;

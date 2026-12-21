@@ -26,7 +26,11 @@ public sealed class VisualizerFeed
     private int _intensity = LiveSpectrum.DefaultIntensity;
     private double _lead;
 
-    /// <summary>The most <see cref="LeadSeconds"/> can be: well inside the ~200 ms the device holds.</summary>
+    /// <summary>
+    /// The most <see cref="LeadSeconds"/> can be either way: ahead, well inside the
+    /// ~200 ms the device holds (the least measured in Bit-Perfect: 169 ms); behind,
+    /// well inside the ~3/4 s of what was played that the tap keeps.
+    /// </summary>
     public const double MaxLeadSeconds = 0.1;
 
     /// <param name="format">The tap's layout, or null while it is off.</param>
@@ -69,12 +73,14 @@ public sealed class VisualizerFeed
     /// <summary>
     /// How far past what is heard the window is centred: the time a picture takes
     /// to reach the screen, so that what is drawn matches what is heard when it
-    /// shows. 0 by default; brought within 0 to <see cref="MaxLeadSeconds"/>.
+    /// shows, less the user's timing nudge. Below 0 the window is centred on what
+    /// was heard that long ago: the picture comes later. 0 by default; brought
+    /// within ±<see cref="MaxLeadSeconds"/>.
     /// </summary>
     public double LeadSeconds
     {
         get => _lead;
-        set => _lead = Math.Clamp(value, 0, MaxLeadSeconds);
+        set => _lead = Math.Clamp(value, -MaxLeadSeconds, MaxLeadSeconds);
     }
 
     /// <summary>1 (calm) to 10 (lively), passed to the analysis; see <see cref="LiveSpectrum.Intensity"/>.</summary>

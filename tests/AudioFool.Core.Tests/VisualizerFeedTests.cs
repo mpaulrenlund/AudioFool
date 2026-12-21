@@ -76,7 +76,23 @@ public class VisualizerFeedTests
         feed.LeadSeconds = 1;
         Assert.Equal(VisualizerFeed.MaxLeadSeconds, feed.LeadSeconds);
         feed.LeadSeconds = -1;
-        Assert.Equal(0, feed.LeadSeconds);
+        Assert.Equal(-VisualizerFeed.MaxLeadSeconds, feed.LeadSeconds);
+    }
+
+    [Fact]
+    public void A_lead_below_0_centres_the_window_on_what_was_heard()
+    {
+        // The timing nudge's "later": 20 ms back, half a window ahead, so 1,764 fewer.
+        var (feed, tap) = Make();
+        feed.LeadSeconds = -0.02;
+        feed.Next(Frame, listening: true);
+        Assert.Equal(1024 * 2 - 1764, tap.LastAhead);
+
+        // Further back than half a window: the read reaches behind what is heard.
+        feed.LeadSeconds = -VisualizerFeed.MaxLeadSeconds;
+        feed.Next(Frame, listening: true);
+        Assert.Equal(1024 * 2 - 8820, tap.LastAhead);
+        Assert.True(feed.Heard);
     }
 
     [Fact]

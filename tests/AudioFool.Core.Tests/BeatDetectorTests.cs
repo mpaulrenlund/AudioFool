@@ -5,16 +5,17 @@ namespace AudioFool.Core.Tests;
 public class BeatDetectorTests
 {
     /// <summary>Each kick from 0.5 s on found once, within 25 ms after it starts; nothing else.</summary>
-    private static void AssertEveryKickOnce(List<double> beats, double seconds)
+    /// <param name="late">How much later a beat may be reported, beyond the 25 ms: a stepped clock's step.</param>
+    private static void AssertEveryKickOnce(List<double> beats, double seconds, double late = 0)
     {
         var kicks = new List<double>();
         for (var t = 0.5; t < seconds - 0.05; t += 1 / Drums.BeatsPerSecond)
             kicks.Add(t);
 
-        var late = beats.Where(b => b >= 0.45).ToList();
-        Assert.Equal(kicks.Count, late.Count);
+        var found = beats.Where(b => b >= 0.45).ToList();
+        Assert.Equal(kicks.Count, found.Count);
         for (var i = 0; i < kicks.Count; i++)
-            Assert.InRange(late[i] - kicks[i], -0.002, 0.025);
+            Assert.InRange(found[i] - kicks[i], -0.002, 0.025 + late);
     }
 
     [Theory]
@@ -34,6 +35,19 @@ public class BeatDetectorTests
         var beats = Drums.Beats(new BeatDetector(Drums.Rate), Drums.Loop, 60, 10, jitter: 0.004);
 
         AssertEveryKickOnce(beats, 10);
+    }
+
+    [Theory]
+    [InlineData(144, 0.010)]
+    [InlineData(60, 0.010)]
+    [InlineData(144, 0.005)]
+    public void A_clock_that_moves_in_steps_changes_nothing(double fps, double step)
+    {
+        // Bit-Perfect: the device takes its sound a period at a time, so what is
+        // heard moves in steps while the frames' own time runs on smoothly.
+        var beats = Drums.Beats(new BeatDetector(Drums.Rate), Drums.Loop, fps, 10, step: step);
+
+        AssertEveryKickOnce(beats, 10, late: step);
     }
 
     [Fact]
