@@ -30,7 +30,7 @@ internal static class MilkShaders
             float4 slow_roam_sin;
             float4 _echo;         // (gamma, echo_zoom, echo_alpha, echo_orient)
             float4 _filters;      // (brighten, darken, solarize, invert)
-            float4 _misc;         // (decay this frame, wrap, weight, 0)
+            float4 _misc;         // (decay this frame, wrap, weight, this frame in 60ths of a second)
             float4 _hue[4];       // hue_shader at the corners: top left, top right, bottom left, bottom right
             float4 _qa, _qb, _qc, _qd, _qe, _qf, _qg, _qh;
         };
@@ -79,6 +79,8 @@ internal static class MilkShaders
         #define q30 _qh.y
         #define q31 _qh.z
         #define q32 _qh.w
+        #define _decay _misc.x
+        #define _frames _misc.w
         #define M_PI 3.14159265359
         #define M_PI_2 6.28318530718
         #define M_INV_PI_2 0.159154943091895

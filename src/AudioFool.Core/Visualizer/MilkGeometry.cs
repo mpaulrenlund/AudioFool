@@ -24,6 +24,14 @@ public struct MilkShape
 
     /// <summary>additive: light added rather than laid over; thick: a border twice as wide.</summary>
     public bool Additive, Thick;
+
+    /// <summary>
+    /// AudioFool's own, not MilkDrop's: a line instead of a polygon, from FromX, FromY
+    /// (the second colour) to X, Y (the first), rad half its width. For what moves
+    /// further in a frame than its own size, which as dots would leave gaps.
+    /// </summary>
+    public bool Streak;
+    public double FromX, FromY;
 }
 
 /// <summary>
@@ -221,6 +229,13 @@ public sealed class MilkGeometry
         var cy = shape.Y * 2 - 1;
         var a = Math.Clamp(shape.A, 0, 1) * w;
         var a2 = Math.Clamp(shape.A2, 0, 1) * w;
+
+        if (shape.Streak)
+        {
+            Segment(shape.FromX * 2 - 1, shape.FromY * 2 - 1, cx, cy, Math.Max(0.5, shape.Rad * Math.Min(Width, Height) / 2),
+                shape.R2, shape.G2, shape.B2, a2, shape.R, shape.G, shape.B, a, shape.Additive);
+            return;
+        }
 
         if (a > 0.002 || a2 > 0.002)
         {

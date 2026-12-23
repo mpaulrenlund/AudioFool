@@ -3,8 +3,9 @@ namespace AudioFool.Core.Visualizer;
 /// <summary>
 /// Everything one frame draws, made by <see cref="SceneDirector.Frame"/> for the
 /// renderer: the values (blended during a change of scene), the grid's coordinates,
-/// the triangles to draw over the warped picture, and the composite: the scene's
-/// own shader or MilkDrop's, with the leaving scene's mixed in during a change.
+/// the triangles to draw over the warped picture, and the warp and the composite:
+/// the scene's own shaders or MilkDrop's, with the leaving scene's mixed in during a
+/// change.
 /// </summary>
 public sealed class MilkFrame
 {
@@ -23,6 +24,13 @@ public sealed class MilkFrame
     public WarpGrid Grid { get; }
 
     public MilkGeometry Geometry { get; } = new();
+
+    /// <summary>The scene's warp shader (null: MilkDrop's own warp).</summary>
+    public string? WarpShader { get; internal set; }
+
+    /// <summary>During a change, whether the leaving scene's warp differs and is drawn too, and its shader.</summary>
+    public bool BlendsWarp { get; internal set; }
+    public string? LeavingWarpShader { get; internal set; }
 
     /// <summary>The scene's comp shader (null: MilkDrop's own composite).</summary>
     public string? CompShader { get; internal set; }
@@ -83,6 +91,8 @@ public sealed class SceneDirector
         _current = random.Next(scenes.Count);
         Begin(_current, blend: false);
     }
+
+    public IReadOnlyList<Scene> Scenes => _scenes;
 
     public Scene Current => _scenes[_current];
 
@@ -160,6 +170,9 @@ public sealed class SceneDirector
         if (leaving is not null)
             Draw(leaving, frame.LeavingValues, input, geometry, 1 - w);
 
+        frame.WarpShader = scene.WarpShader;
+        frame.BlendsWarp = leaving is not null && leaving.WarpShader != scene.WarpShader;
+        frame.LeavingWarpShader = frame.BlendsWarp ? leaving!.WarpShader : null;
         frame.CompShader = scene.CompShader;
         frame.BlendsComposite = leaving is not null && leaving.CompShader != scene.CompShader;
         frame.LeavingCompShader = frame.BlendsComposite ? leaving!.CompShader : null;

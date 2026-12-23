@@ -80,7 +80,7 @@ public class SceneTests
             Assert.InRange(Math.Abs(values.Dx) + Math.Abs(values.Dy), 0, 0.003);
             Assert.InRange(values.Q[0], 0, 2.5);
             Assert.All(shapes, s => Assert.InRange(s.BorderA + s.A, 0, 1.5));
-            Assert.True(shapes.Count <= 64);
+            Assert.True(shapes.Count <= 256);   // the director's list, so a frame allocates nothing
         }
     }
 
@@ -181,6 +181,148 @@ public class SceneTests
         Assert.Equal([1, 2, 3, 4, 4, 4], counts);
     }
 
+    [Fact]
+    public void Kaleidoscope_turns_faster_on_the_kick()
+    {
+        // How far the folds turn in the 100 ms after a beat, and in the 100 ms before the next.
+        var scene = new KaleidoscopeScene();
+        scene.Start(new Random(3));
+        var music = new FakeMusic();
+        var values = new MilkValues();
+        double after = 0, before = 0, last = double.NaN;
+        for (var k = 0; k < 60 * 4; k++)
+        {
+            music.Step();
+            scene.Frame(music.Input, values);
+            var turned = double.IsNaN(last) ? 0 : Math.Abs(Math.IEEERemainder(values.Q[1] - last, 2 * Math.PI));
+            last = values.Q[1];
+            if (music.Input.Time < 1)
+                continue;
+            if (music.Input.SinceBeat < 0.1)
+                after += turned;
+            else if (music.Input.SinceBeat > 0.4)
+                before += turned;
+        }
+        Assert.True(after > 4 * before, $"{after:0.000} after the beats, {before:0.000} before the next");
+    }
+
+    [Fact]
+    public void Starfield_surges_and_every_star_stays_ahead()
+    {
+        var (after, before) = AroundABeat(new StarfieldScene(), v => v.Q[1]);
+        Assert.True(after > 4 * before, $"streaks {after:0.000} on the beat, {before:0.000} before the next");
+
+        var scene = new StarfieldScene();
+        scene.Start(new Random(3));
+        var music = new FakeMusic(intensity: 10);
+        var values = new MilkValues();
+        var shapes = new List<MilkShape>();
+        for (var k = 0; k < 60 * 10; k++)
+        {
+            music.Step();
+            scene.Frame(music.Input, values);
+            shapes.Clear();
+            scene.Shapes(music.Input, shapes);
+            Assert.InRange(shapes.Count, 20, 150);
+            Assert.All(shapes, s => Assert.True(double.IsFinite(s.X) && double.IsFinite(s.Y) && s.Rad is > 0 and <= 0.014));
+        }
+    }
+
+    [Fact]
+    public void Ink_falls_on_each_kick_and_as_much_of_it_at_any_frame_rate()
+    {
+        double Laid(double fps)
+        {
+            var scene = new InkScene();
+            scene.Start(new Random(3));
+            var music = new FakeMusic();
+            var values = new MilkValues();
+            var shapes = new List<MilkShape>();
+            var clear = 1.0;   // what shows through the last drop's middle
+            for (var k = 0; k < fps * 0.95; k++)   // one beat, at 0.5 s
+            {
+                music.Step(1 / fps);
+                scene.Frame(music.Input, values);
+                shapes.Clear();
+                scene.Shapes(music.Input, shapes);
+                Assert.True(shapes.Count is 0 or 3);
+                if (shapes.Count > 0)
+                    clear *= 1 - shapes[0].A / 1.3;
+            }
+            Assert.Equal(1, music.Input.BeatCount);
+            return 1 - clear;
+        }
+
+        Assert.InRange(Laid(60), 0.9, 1);
+        Assert.Equal(Laid(60), Laid(144), 0.05);
+    }
+
+    [Fact]
+    public void Ribbons_swells_its_lines_and_throws_the_silk_on_the_kick()
+    {
+        var (scaleAfter, scaleBefore) = AroundABeat(new RibbonsScene(), v => v.WaveScale);
+        var (flowAfter, flowBefore) = AroundABeat(new RibbonsScene(), v => v.Q[1]);
+        Assert.True(scaleAfter > scaleBefore * 1.3, $"{scaleAfter:0.00}, {scaleBefore:0.00}");
+        Assert.True(flowAfter > flowBefore * 3, $"{flowAfter:0.0000}, {flowBefore:0.0000}");
+    }
+
+    [Fact]
+    public void Landscape_throws_up_its_hills_on_the_kick_and_flies_on_steadily()
+    {
+        var (after, before) = AroundABeat(new LandscapeScene(), v => v.Q[1]);
+        Assert.True(after > before * 1.8, $"hills {after:0.00} on the beat, {before:0.00} before the next");
+
+        // Whole rows plus the part of one never jump, forwards or back.
+        var scene = new LandscapeScene();
+        scene.Start(new Random(3));
+        var music = new FakeMusic();
+        var values = new MilkValues();
+        var last = double.NaN;
+        for (var k = 0; k < 60 * 5; k++)
+        {
+            music.Step();
+            scene.Frame(music.Input, values);
+            var at = values.Q[3] + values.Q[2];
+            Assert.InRange(values.Q[2], 0, 1);
+            if (!double.IsNaN(last))
+                Assert.Equal(1.3 / 60, at - last, 6);
+            last = at;
+        }
+    }
+
+    [Fact]
+    public void Crystal_swells_from_the_inside_out()
+    {
+        var scene = new CrystalScene();
+        scene.Start(new Random(3));
+        var music = new FakeMusic();
+        var values = new MilkValues();
+        var shapes = new List<MilkShape>();
+        var peak = new double[7];
+        var peakAt = new double[7];
+        for (var k = 0; k < 60 * 3; k++)
+        {
+            music.Step();
+            scene.Frame(music.Input, values);
+            shapes.Clear();
+            scene.Shapes(music.Input, shapes);
+            if (music.Input.Time is < 2 or >= 2.5)
+                continue;
+            // Drawn from the outside in: the innermost is last.
+            for (var i = 0; i < 7; i++)
+            {
+                var size = shapes[6 - i].Rad / (0.09 + 0.115 * i);
+                if (size > peak[i])
+                    (peak[i], peakAt[i]) = (size, music.Input.SinceBeat);
+            }
+        }
+
+        Assert.All(peak, p => Assert.InRange(p, 1.1, 1.4));
+        for (var i = 1; i < 7; i++)
+            Assert.True(peakAt[i] >= peakAt[i - 1], $"layer {i} at {peakAt[i]:0.000} s, the one inside it at {peakAt[i - 1]:0.000} s");
+        Assert.InRange(peakAt[6] - peakAt[0], 0.12, 0.22);
+    }
+
     // ------------------------------------------------------------ the director
 
     private static (SceneDirector Director, MilkFrame Frame, FakeMusic Music) Directed(int seed = 5)
@@ -250,7 +392,7 @@ public class SceneTests
         music.Step();
         director.Frame(music.Input, frame);
         director.Next();
-        Assert.Equal(scenes[(scenes.IndexOf(first) + 1) % 3], director.Current.Name);
+        Assert.Equal(scenes[(scenes.IndexOf(first) + 1) % scenes.Count], director.Current.Name);
         Assert.Equal(first, director.Leaving!.Name);
 
         // Halfway through, each value lies between the two scenes'.
@@ -268,16 +410,62 @@ public class SceneTests
     }
 
     [Fact]
-    public void A_frame_draws_something_and_allocates_nothing()
+    public void A_change_draws_both_warps_only_when_they_differ()
     {
-        var (director, frame, music) = Directed();
+        var scenes = new Scene[] { new TunnelScene(), new SmokeScene(), new InkScene() };
+        var director = new SceneDirector(scenes, new Random(5));
+        while (director.Current is not TunnelScene)
+            director.Next();
+        var frame = new MilkFrame();
+        var music = new FakeMusic();
+        void Run(double seconds)
+        {
+            for (var k = 0; k < seconds * 60; k++)
+            {
+                music.Step();
+                director.Frame(music.Input, frame);
+            }
+        }
+
+        Run(4);
+        Assert.False(frame.BlendsWarp);
+        Assert.Null(frame.WarpShader);
+
+        director.Next();   // Smoke: both MilkDrop's own warp, one pass with the values blended
+        Run(1);
+        Assert.False(frame.BlendsWarp);
+
+        Run(3);
+        director.Next();   // Ink, with its own
+        Run(1);
+        Assert.True(frame.BlendsWarp);
+        Assert.Equal(new InkScene().WarpShader, frame.WarpShader);
+        Assert.Null(frame.LeavingWarpShader);
+
+        Run(3);
+        Assert.False(frame.BlendsWarp);
+        Assert.NotNull(frame.WarpShader);
+    }
+
+    [Theory]
+    [MemberData(nameof(Scenes))]
+    public void A_frame_draws_something_and_allocates_nothing(string name)
+    {
+        var director = new SceneDirector([Named(name)], new Random(5));
+        var frame = new MilkFrame();
+        frame.SetSize(1280, 720);
+        var music = new FakeMusic();
+        var drawn = 0;
         for (var k = 0; k < 120; k++)
         {
             music.Step();
             director.Frame(music.Input, frame);
+            drawn += frame.Geometry.BlendCount + frame.Geometry.AdditiveCount;
         }
 
-        Assert.True(frame.Geometry.BlendCount + frame.Geometry.AdditiveCount > 0);
+        // At some point in two seconds: Ink's drops only fall on a kick, and Landscape's
+        // picture is all in its warp shader.
+        Assert.True(drawn > 0 || name == "Landscape");
         Assert.Equal(0, Allocations.Fewest(() =>
         {
             for (var k = 0; k < 30; k++)
@@ -304,6 +492,38 @@ public class SceneTests
         geometry.Clear();
         geometry.Shape(shape, 0);
         Assert.Equal(0, geometry.AdditiveCount);
+    }
+
+    [Fact]
+    public void A_streak_is_one_line_from_where_it_was_to_where_it_is()
+    {
+        var geometry = new MilkGeometry();
+        geometry.SetSize(1000, 1000);
+        geometry.Shape(new MilkShape { Streak = true, FromX = 0.25, FromY = 0.5, X = 0.75, Y = 0.5, Rad = 0.01, A = 1, A2 = 1, Additive = true }, 1);
+
+        Assert.Equal(6, geometry.AdditiveCount);
+        var xs = Enumerable.Range(0, 6).Select(v => geometry.Additive[v * MilkGeometry.Floats]).ToList();
+        var ys = Enumerable.Range(0, 6).Select(v => geometry.Additive[v * MilkGeometry.Floats + 1]).ToList();
+        Assert.Equal(-0.5, xs.Min(), 4);
+        Assert.Equal(0.5, xs.Max(), 4);
+        Assert.InRange(ys.Max(), 0.0099, 0.0121);   // 5 px of 1000, and the soft half pixel
+        Assert.Equal(ys.Max(), -ys.Min(), 5);
+    }
+
+    [Fact]
+    public void Ribbons_keeps_each_channel_in_its_own_half_at_the_usual_intensity()
+    {
+        var scene = new RibbonsScene();
+        scene.Start(new Random(3));
+        var music = new FakeMusic();
+        var values = new MilkValues();
+        for (var k = 0; k < 60 * 40; k++)
+        {
+            music.Step();
+            scene.Frame(music.Input, values);
+            // The wave reaches 0.5 at most, drawn half that times its scale; the lines sit half of wave_mystery out.
+            Assert.True(0.25 * values.WaveScale < values.WaveMystery * 0.5, $"{values.WaveScale:0.00} at {values.WaveMystery:0.00}");
+        }
     }
 
     [Fact]

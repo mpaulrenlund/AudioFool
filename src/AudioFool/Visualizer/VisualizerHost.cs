@@ -43,6 +43,7 @@ public sealed class VisualizerHost : HwndHost
     private long _framesDrawn;
     private long _beats;
     private string? _scene;
+    private double _longestFrameMs;
     private TaskCompletionSource<(byte[], int, int)>? _snapshot;
 
     public VisualizerHost(AudioEngine engine) => _engine = engine;
@@ -93,6 +94,12 @@ public sealed class VisualizerHost : HwndHost
     public long Beats => Interlocked.Read(ref _beats);
     public string? Scene => Volatile.Read(ref _scene);
     public string? Renderer { get; private set; }
+
+    /// <summary>
+    /// The longest time between two frames since this was last asked, in milliseconds,
+    /// taken on the visualizer's own thread: for ThemeLab.
+    /// </summary>
+    public double TakeLongestFrameMs() => Interlocked.Exchange(ref _longestFrameMs, 0);
 
     /// <summary>Right: the next scene. Left: the one before.</summary>
     public void NextScene() => _commands.Enqueue(director => director.Next());
@@ -171,6 +178,7 @@ public sealed class VisualizerHost : HwndHost
             {
                 renderer = MilkRenderer.Create(frame.Grid);
                 renderer.AttachWindow(_hwnd, _width, _height);
+                renderer.Prepare(director.Scenes);
                 Renderer = renderer.Adapter;
                 PlaybackDiagnostics.Note($"visualizer: Direct3D 11 on {renderer.Adapter} ({renderer.Level}), {_width}x{_height}, " +
                                          $"scene {director.Current.Name}, intensity {_intensity}");
@@ -224,6 +232,8 @@ public sealed class VisualizerHost : HwndHost
 
             var now = clock.Elapsed;
             var seconds = Math.Clamp((now - last).TotalSeconds, 0, 0.25);
+            if ((now - last).TotalMilliseconds > Volatile.Read(ref _longestFrameMs))
+                Volatile.Write(ref _longestFrameMs, (now - last).TotalMilliseconds);
             last = now;
             if (seconds > 0)
                 frameSeconds += (Math.Min(seconds, 0.05) - frameSeconds) * 0.05;

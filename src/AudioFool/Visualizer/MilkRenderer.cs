@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using AudioFool.Core.Visualizer;
@@ -27,7 +28,7 @@ public sealed class DeviceLostException(string message) : Exception(message);
 /// <summary>
 /// Draws a <see cref="MilkFrame"/> the way MilkDrop 2 does, with Direct3D 11:
 /// <list type="number">
-/// <item>the warp: the last frame drawn back through the grid, faded (a warp shader);</item>
+/// <item>the warp: the last frame drawn back through the grid, faded (a warp shader, MilkDrop's own or the scene's);</item>
 /// <item>the frame's waves, shapes and borders on top;</item>
 /// <item>the blur levels, when a shader reads them;</item>
 /// <item>the composite: the picture to the screen (a comp shader, MilkDrop's own or the scene's).</item>
@@ -47,7 +48,7 @@ public sealed class MilkRenderer : IDisposable
 
     private readonly ID3D11Device _device;
     private readonly ID3D11DeviceContext _context;
-    private readonly Dictionary<(string Text, bool Warp), Compiled?> _shaders = [];
+    private readonly ConcurrentDictionary<(string Text, bool Warp), Lazy<Compiled?>> _shaders = new();
     private readonly Random _random = new();
     private readonly Vector4 _randPreset;
     private readonly float[] _warpVertices;
@@ -88,6 +89,8 @@ public sealed class MilkRenderer : IDisposable
     private readonly Picture?[] _blur = new Picture?[3];
     private readonly Picture?[] _blurTemp = new Picture?[3];
     private MilkConstants _constants;
+    private Task _preparing = Task.CompletedTask;
+    private volatile bool _disposing;
 
     private MilkRenderer(ID3D11Device device, ID3D11DeviceContext context, string adapter, FeatureLevel level, int gridVertices, int[] triangles)
     {
@@ -142,7 +145,14 @@ public sealed class MilkRenderer : IDisposable
     private readonly List<string> _shaderErrors = [];
 
     /// <summary>Shaders that wouldn't compile (each then drawn as MilkDrop's own), for ThemeLab and the log.</summary>
-    public IReadOnlyList<string> ShaderErrors => _shaderErrors;
+    public IReadOnlyList<string> ShaderErrors
+    {
+        get
+        {
+            lock (_shaderErrors)
+                return [.. _shaderErrors];
+        }
+    }
 
     /// <summary>The GPU it draws on, as Windows names it, and the feature level it got.</summary>
     public string Adapter { get; }
@@ -280,33 +290,41 @@ public sealed class MilkRenderer : IDisposable
         var leaving = frame.BlendsComposite
             ? Compile(frame.LeavingCompShader ?? MilkShaders.DefaultComp, warp: false) ?? Compile(MilkShaders.DefaultComp, warp: false)
             : null;
-        var warpShader = Compile(MilkShaders.DefaultWarp, warp: true)!;
+        var warp = Compile(frame.WarpShader ?? MilkShaders.DefaultWarp, warp: true) ?? Compile(MilkShaders.DefaultWarp, warp: true)!;
+        var leavingWarp = frame.BlendsWarp
+            ? Compile(frame.LeavingWarpShader ?? MilkShaders.DefaultWarp, warp: true) ?? Compile(MilkShaders.DefaultWarp, warp: true)
+            : null;
 
         _context.RSSetState(_rasterizer);
 
-        // 1. The warp, into the next picture.
-        SetConstants(frame, frame.Values, weight: 1);
+        // 1. The warp, into the next picture; the leaving scene's under the new one's during a change.
         UploadGrid(frame.Grid);
         _context.OMSetRenderTargets(next.Target);
         _context.RSSetViewport(new Viewport(next.Width, next.Height));
-        _context.OMSetBlendState(_opaque);
         _context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
         _context.IASetInputLayout(_warpLayout);
         _context.IASetVertexBuffer(0, _warpBuffer, (uint)WarpStride, 0);
         _context.IASetIndexBuffer(_indexBuffer, Format.R32_UInt, 0);
         _context.VSSetShader(_warpVertex);
         _context.VSSetConstantBuffer(1, _weightBuffer);
-        SetWeight(1);
-        Bind(warpShader, current, frame.Values.Wrap);
-        _context.PSSetConstantBuffer(0, _milkBuffer);
-        _context.DrawIndexed((uint)_indexCount, 0, 0);
-        Unbind(warpShader);
+        if (leavingWarp is not null)
+        {
+            SetConstants(frame, frame.LeavingValues, weight: 1);
+            Warp(leavingWarp, current, frame.LeavingValues.Wrap, _opaque, weight: 1);
+            SetConstants(frame, frame.SceneValues, weight: 1);
+            Warp(warp, current, frame.SceneValues.Wrap, _alpha, weight: (float)frame.Blend);
+        }
+        else
+        {
+            SetConstants(frame, frame.Values, weight: 1);
+            Warp(warp, current, frame.Values.Wrap, _opaque, weight: 1);
+        }
 
         // 2. The waves, shapes and borders on top.
         DrawGeometry(frame.Geometry);
 
-        // 3. The blur levels the composites read.
-        var blurLevels = Math.Max(scene.BlurLevels, leaving?.BlurLevels ?? 0);
+        // 3. The blur levels the composites read, and the warps next frame.
+        var blurLevels = Math.Max(Math.Max(scene.BlurLevels, leaving?.BlurLevels ?? 0), Math.Max(warp.BlurLevels, leavingWarp?.BlurLevels ?? 0));
         if (blurLevels > 0)
             Blur(next, blurLevels, frame.Values);
 
@@ -329,6 +347,16 @@ public sealed class MilkRenderer : IDisposable
         }
 
         (_current, _next) = (next, current);
+    }
+
+    private void Warp(Compiled shader, Picture picture, bool wrap, ID3D11BlendState blend, float weight)
+    {
+        _context.OMSetBlendState(blend);
+        SetWeight(weight);
+        Bind(shader, picture, wrap);
+        _context.PSSetConstantBuffer(0, _milkBuffer);
+        _context.DrawIndexed((uint)_indexCount, 0, 0);
+        Unbind(shader);
     }
 
     private void Composite(Compiled shader, Picture picture, bool wrap, ID3D11BlendState blend)
@@ -419,11 +447,11 @@ public sealed class MilkRenderer : IDisposable
     /// <summary>A pixel shader and what it reads, by MilkDrop's sampler names.</summary>
     private sealed class Compiled
     {
-        public Compiled(ID3D11PixelShader shader, (uint Slot, string Name)[] samplers)
+        public Compiled(ID3D11PixelShader shader, (uint Texture, uint Sampler, string Name)[] samplers)
         {
             Shader = shader;
             Samplers = samplers;
-            foreach (var (_, name) in samplers)
+            foreach (var (_, _, name) in samplers)
                 BlurLevels = Math.Max(BlurLevels, name switch
                 {
                     "sampler_blur3" => 3,
@@ -434,41 +462,71 @@ public sealed class MilkRenderer : IDisposable
         }
 
         public ID3D11PixelShader Shader { get; }
-        public (uint Slot, string Name)[] Samplers { get; }
+
+        /// <summary>
+        /// Each sampler it reads, with its texture's slot and its sampler's. The two
+        /// can differ: the compiler numbers textures and samplers apart, by first use.
+        /// </summary>
+        public (uint Texture, uint Sampler, string Name)[] Samplers { get; }
 
         /// <summary>The highest blur level it reads, 0 to 3.</summary>
         public int BlurLevels { get; }
     }
 
-    /// <summary>A warp or comp shader in MilkDrop 2's form, compiled once; null (and logged) if it won't compile.</summary>
-    private Compiled? Compile(string text, bool warp)
+    /// <summary>
+    /// Compiles these scenes' shaders ahead, on another thread (a Direct3D 11 device
+    /// makes shaders for any thread), so a scene's first frame doesn't wait for its own.
+    /// </summary>
+    public void Prepare(IEnumerable<Scene> scenes)
     {
-        if (_shaders.TryGetValue((text, warp), out var known))
-            return known;
+        var shaders = scenes.SelectMany(s => new[] { (Text: s.WarpShader, Warp: true), (Text: s.CompShader, Warp: false) })
+            .Where(s => s.Text is not null).Distinct().ToArray();
+        _preparing = Task.Run(() =>
+        {
+            foreach (var (text, warp) in shaders)
+            {
+                if (_disposing)
+                    return;
+                Compile(text!, warp);
+            }
+        });
+    }
 
+    /// <summary>A warp or comp shader in MilkDrop 2's form, compiled once; null (and logged) if it won't compile.</summary>
+    private Compiled? Compile(string text, bool warp) =>
+        _shaders.TryGetValue((text, warp), out var known)
+            ? known.Value
+            : _shaders.GetOrAdd((text, warp), key => new Lazy<Compiled?>(() => CompileNew(key.Text, key.Warp))).Value;
+
+    private Compiled? CompileNew(string text, bool warp)
+    {
         Compiled? compiled = null;
         try
         {
             var bytes = Compiler.Compile(MilkShaders.Wrap(text, warp), "PS", warp ? "warp" : "comp", "ps_4_0",
                 ShaderFlags.EnableBackwardsCompatibility | ShaderFlags.OptimizationLevel3);
             using var reflection = Compiler.Reflect<ID3D11ShaderReflection>(bytes.Span);
-            var samplers = new List<(uint, string)>();
+            var textures = new Dictionary<string, uint>();
+            var samplers = new Dictionary<string, uint>();
             for (uint i = 0; i < reflection.Description.BoundResources; i++)
             {
                 var resource = reflection.GetResourceBindingDescription(i);
                 if (resource.Type == ShaderInputType.Texture)
-                    samplers.Add((resource.BindPoint, resource.Name));
+                    textures[resource.Name] = resource.BindPoint;
+                else if (resource.Type == ShaderInputType.Sampler)
+                    samplers[resource.Name] = resource.BindPoint;
             }
-            compiled = new Compiled(_device.CreatePixelShader(bytes.Span), [.. samplers]);
+            compiled = new Compiled(_device.CreatePixelShader(bytes.Span),
+                [.. textures.Select(t => (t.Value, samplers.GetValueOrDefault(t.Key, t.Value), t.Key))]);
         }
         catch (Exception ex)
         {
             var error = $"a {(warp ? "warp" : "comp")} shader didn't compile: {ex.Message.Split('\n')[0]}";
-            _shaderErrors.Add(error);
+            lock (_shaderErrors)
+                _shaderErrors.Add(error);
             AudioFool.Core.Playback.PlaybackDiagnostics.Note("visualizer: " + error);
         }
 
-        _shaders[(text, warp)] = compiled;
         return compiled;
     }
 
@@ -476,7 +534,7 @@ public sealed class MilkRenderer : IDisposable
     private void Bind(Compiled shader, Picture picture, bool wrap)
     {
         _context.PSSetShader(shader.Shader);
-        foreach (var (slot, name) in shader.Samplers)
+        foreach (var (texture, slot, name) in shader.Samplers)
         {
             var (view, sampler) = name switch
             {
@@ -492,15 +550,15 @@ public sealed class MilkRenderer : IDisposable
                 _ when name.Contains("noise", StringComparison.Ordinal) && !name.Contains("noisevol", StringComparison.Ordinal) => (_noise.View, _linearWrap),
                 _ => (null, _linearWrap),
             };
-            _context.PSSetShaderResource(slot, view!);
+            _context.PSSetShaderResource(texture, view!);
             _context.PSSetSampler(slot, sampler);
         }
     }
 
     private void Unbind(Compiled shader)
     {
-        foreach (var (slot, _) in shader.Samplers)
-            _context.PSSetShaderResource(slot, null!);
+        foreach (var (texture, _, _) in shader.Samplers)
+            _context.PSSetShaderResource(texture, null!);
     }
 
     private static ReadOnlyMemory<byte> CompileBytes(string source, string entry, string profile) =>
@@ -530,8 +588,9 @@ public sealed class MilkRenderer : IDisposable
         c.SlowRoamSin = new Vector4(0.5f + 0.5f * MathF.Sin(t * 0.005f), 0.5f + 0.5f * MathF.Sin(t * 0.008f), 0.5f + 0.5f * MathF.Sin(t * 0.013f), 0.5f + 0.5f * MathF.Sin(t * 0.022f));
         c.Echo = new Vector4((float)Math.Clamp(values.Gamma, 0, 8), (float)Math.Clamp(values.EchoZoom, 0.001, 1000), (float)values.EchoAlpha, values.EchoOrient % 4);
         c.Filters = new Vector4(values.Brighten ? 1 : 0, values.Darken ? 1 : 0, values.Solarize ? 1 : 0, values.Invert ? 1 : 0);
-        var decay = (float)Math.Pow(Math.Clamp(values.Decay, 0, 1), Math.Clamp(frame.Seconds, 0, 0.25) * WarpGrid.PresetFps);
-        c.Misc = new Vector4(decay, values.Wrap ? 1 : 0, weight, 0);
+        var frames = Math.Clamp(frame.Seconds, 0, 0.25) * WarpGrid.PresetFps;
+        var decay = (float)Math.Pow(Math.Clamp(values.Decay, 0, 1), frames);
+        c.Misc = new Vector4(decay, values.Wrap ? 1 : 0, weight, (float)frames);
         c.Hue0 = Hue(t, 0);
         c.Hue1 = Hue(t, 1);
         c.Hue2 = Hue(t, 2);
@@ -710,8 +769,10 @@ public sealed class MilkRenderer : IDisposable
 
     public void Dispose()
     {
+        _disposing = true;
+        _preparing.Wait();
         foreach (var compiled in _shaders.Values)
-            compiled?.Shader.Dispose();
+            compiled.Value?.Shader.Dispose();
         _shaders.Clear();
         _current?.Dispose();
         _next?.Dispose();

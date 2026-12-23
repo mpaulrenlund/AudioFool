@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Windows;
@@ -164,10 +164,13 @@ internal static partial class Program
         // --window scenescore [--seconds 12] [--size 320x180]: each visualizer scene drawn
         // off-screen on a made-up 120 BPM drum loop, in made-up time, every frame read
         // back: how much of the picture's change follows the beat (R2), at intensity
-        // 5, 1 and 10. No window, no engine, no sound (session 94).
+        // 5, 1 and 10 (or one: --intensity). No window, no engine, no sound (session 94).
+        // --window scenesheet: a sheet with a named picture of each scene, to choose from (session 96).
+        if (which == "scenesheet")
+            return RunSceneSheet(Arg(args, "--out") ?? "scenes.png", Arg(args, "--size") ?? "480x270");
         if (which == "scenescore")
             return RunSceneScore(Arg(args, "--out") ?? "scenescore.png", int.Parse(Arg(args, "--seconds") ?? "12", CultureInfo.InvariantCulture),
-                Arg(args, "--size") ?? "320x180");
+                Arg(args, "--size") ?? "320x180", Arg(args, "--intensity"), Arg(args, "--scene"));
 
         // --window folders: the music-folder list against the real library cache and
         // whatever drives are plugged in. Merging duplicates, a drive-letter move onto
@@ -8885,6 +8888,28 @@ internal static partial class Program
             SavePicture(Path.ChangeExtension(outPath, null) + "-next.png", next);
             Console.WriteLine($"3 s later, {host.Scene}: {Measure(next.Pixels).Lit:0.0}% lit");
 
+            // Right through every scene: each comes on, keeps drawing, and none makes the
+            // picture wait (its shaders are compiled ahead).
+            var seen = new HashSet<string>();
+            for (var n = 0; n < AudioFool.Core.Visualizer.Scene.All().Length; n++)
+            {
+                // The wait is timed on the visualizer's own thread: from here, this
+                // thread's own pauses would count as the picture's.
+                host.TakeLongestFrameMs();
+                var from = host.FramesDrawn;
+                var whole = System.Diagnostics.Stopwatch.StartNew();
+                window.StepScene(+1);
+                Settle(1200);
+                var frames = host.FramesDrawn;
+                var longest = host.TakeLongestFrameMs();
+                seen.Add(host.Scene ?? "");
+                Console.WriteLine($"  {host.Scene,-12} {(frames - from) / whole.Elapsed.TotalSeconds:0} frames a second, longest wait {longest:0} ms");
+                if ((frames - from) / whole.Elapsed.TotalSeconds < 20 || longest > 60)
+                    failures.Add($"{host.Scene}: {(frames - from) / whole.Elapsed.TotalSeconds:0} frames a second, {longest:0} ms");
+            }
+            if (seen.Count != AudioFool.Core.Visualizer.Scene.All().Length)
+                failures.Add($"only {seen.Count} scenes came on");
+
             if (fullscreen)
             {
                 // The look only: covering a monitor would put it on the user's screen.
@@ -9002,7 +9027,7 @@ internal static partial class Program
     /// projectM presets were kept at 0.25). Saves two frames of each scene at 5:
     /// on a kick and 100 ms after.
     /// </summary>
-    private static int RunSceneScore(string outPath, int seconds, string size)
+    private static int RunSceneScore(string outPath, int seconds, string size, string? only, string? named)
     {
         var parts = size.Split('x');
         var width = int.Parse(parts[0], CultureInfo.InvariantCulture);
@@ -9011,10 +9036,12 @@ internal static partial class Program
         const int rate = 44100;
         const double step = 1.0 / 60;
         var failures = new List<string>();
+        if (named is not null && AudioFool.Core.Visualizer.Scene.All().All(s => s.Name != named))
+            throw new ArgumentException($"no scene is named {named}");
 
-        foreach (var intensity in new[] { 5, 1, 10 })
+        foreach (var intensity in only is null ? new[] { 5, 1, 10 } : [int.Parse(only, CultureInfo.InvariantCulture)])
         {
-            foreach (var scene in AudioFool.Core.Visualizer.Scene.All())
+            foreach (var scene in AudioFool.Core.Visualizer.Scene.All().Where(s => named is null || s.Name == named))
             {
                 var frame = new AudioFool.Core.Visualizer.MilkFrame();
                 frame.SetSize(width, height);
@@ -9044,7 +9071,7 @@ internal static partial class Program
                 var motion = new List<double>();
                 var phase = new List<double>();
                 byte[]? previous = null;
-                double lit = 0;
+                double lit = 0, first = 0;
                 var sw = System.Diagnostics.Stopwatch.StartNew();
 
                 for (var k = 1; k <= seconds * 60; k++)
@@ -9053,6 +9080,8 @@ internal static partial class Program
                     inputs.Next(step, listening: true);
                     director.Frame(inputs.Input, frame);
                     renderer.Render(frame);
+                    if (k == 1)
+                        first = sw.Elapsed.TotalMilliseconds;   // its shaders compiled
                     var pixels = renderer.ReadPixels();
                     if (previous is not null && now > 4)
                     {
@@ -9090,11 +9119,14 @@ internal static partial class Program
                 var (r2m, swingM) = FoldByBeat(motion, phase);
                 var r2 = Math.Max(r2b, r2m);
                 var litShare = 100.0 * lit / Math.Max(1, brightness.Count) / ((width / 2) * (height / 2));
-                Console.WriteLine($"{scene.Name,-7} intensity {intensity,2}: R2 {r2:0.00} (brightness {r2b:0.00}, swing {swingB:0}%; motion {r2m:0.00}, swing {swingM:0}%), " +
+                Console.WriteLine($"{scene.Name,-12} intensity {intensity,2}: R2 {r2:0.00} (brightness {r2b:0.00}, swing {swingB:0}%; motion {r2m:0.00}, swing {swingM:0}%), " +
                                   $"mean brightness {brightness.Average():0.0}, {litShare:0}% lit, {inputs.Input.BeatCount} beats in {seconds} s, " +
-                                  $"{sw.Elapsed.TotalMilliseconds / (seconds * 60):0.0} ms a frame with read-back, on {renderer.Adapter}");
+                                  $"first frame {first:0} ms, then {(sw.Elapsed.TotalMilliseconds - first) / (seconds * 60):0.0} ms a frame with read-back, on {renderer.Adapter}");
                 foreach (var error in renderer.ShaderErrors)
+                {
                     Console.WriteLine($"  {scene.Name}: {error}");
+                    failures.Add($"{scene.Name}'s shader");
+                }
                 if (intensity == 5 && r2 < 0.5)
                     failures.Add($"{scene.Name} R2 {r2:0.00}");
                 if (inputs.Input.BeatCount < seconds * 2 - 2)
@@ -9104,6 +9136,115 @@ internal static partial class Program
 
         foreach (var line in File.Exists(PlaybackDiagnostics.LogPath) ? File.ReadLines(PlaybackDiagnostics.LogPath) : [])
             Console.WriteLine("log: " + line);
+        Console.WriteLine(failures.Count == 0 ? "ALL OK" : "FAILED: " + string.Join(", ", failures));
+        return failures.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// A sheet to choose scenes from: each one's name, a frame on a kick and one a
+    /// quarter of a second after, at intensity 5. In made-up time on the drum loop with
+    /// moving chords over it, different left and right, so the waves have something to
+    /// draw. Fails if a shader doesn't compile or a picture is dark or burnt out.
+    /// </summary>
+    private static int RunSceneSheet(string outPath, string size)
+    {
+        var parts = size.Split('x');
+        var width = int.Parse(parts[0], CultureInfo.InvariantCulture);
+        var height = int.Parse(parts[1], CultureInfo.InvariantCulture);
+        PlaybackDiagnostics.LogPath = Path.Combine(Path.GetTempPath(), "themelab-scenesheet-" + Guid.NewGuid().ToString("N")[..8] + ".log");
+        const int rate = 44100;
+        const int gap = 12, label = 30;
+        var scenes = AudioFool.Core.Visualizer.Scene.All();
+        var failures = new List<string>();
+        var sheet = new DrawingVisual();
+        var sheetWidth = gap + 2 * (width + gap);
+        var columns = 2;
+        var rows = (scenes.Length + columns - 1) / columns;
+        var cellHeight = label + height + gap;
+
+        static float Chord(long frame, double detune)
+        {
+            var t = frame / (double)rate;
+            var root = new[] { 110.0, 87.3, 130.8, 98.0 }[(int)(t / 2) % 4] * detune;
+            return (float)(0.16 * Math.Sin(2 * Math.PI * root * t) + 0.12 * Math.Sin(2 * Math.PI * root * 1.5 * t + Math.Sin(t * 1.7))
+                         + 0.08 * Math.Sin(2 * Math.PI * root * 2.52 * t) + 0.05 * Math.Sin(2 * Math.PI * root * 4.01 * t));
+        }
+
+        using (var dc = sheet.RenderOpen())
+        {
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x1C, 0x1C, 0x1E)), null, new Rect(0, 0, columns * sheetWidth, rows * cellHeight + gap));
+            for (var n = 0; n < scenes.Length; n++)
+            {
+                var scene = scenes[n];
+                var frame = new AudioFool.Core.Visualizer.MilkFrame();
+                frame.SetSize(width, height);
+                using var renderer = AudioFool.Visualizer.MilkRenderer.Create(frame.Grid);
+                renderer.UseOffscreen(width, height);
+                var now = 0.0;
+                bool Read(float[] destination, TapFormat format, int ahead)
+                {
+                    var frames = destination.Length / format.Channels;
+                    var end = (long)Math.Round(now * rate) + ahead;
+                    for (var f = 0; f < frames; f++)
+                    {
+                        var at = end - frames + f;
+                        var drum = 0.8f * DrumLoop.Sample(at, rate);
+                        destination[f * 2] = at < 0 ? 0 : drum + Chord(at, 1);
+                        destination[f * 2 + 1] = at < 0 ? 0 : drum + Chord(at, 1.26);
+                    }
+                    return true;
+                }
+
+                var inputs = new AudioFool.Core.Visualizer.VisualizerInputs(new AudioFool.Core.Analysis.VisualizerFeed(() => new TapFormat(rate, 2), Read)) { Intensity = 5 };
+                var director = new AudioFool.Core.Visualizer.SceneDirector([scene], new Random(3 + 7919 * n));
+                var left = (n % columns) * sheetWidth + gap;
+                var top = n / columns * cellHeight + gap;
+                dc.DrawText(new FormattedText(scene.Name, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                    new Typeface("Segoe UI Semibold"), 18, Brushes.White, 1.0), new Point(left, top - 4));
+
+                // The kick at 8 s: four frames after it, and a quarter of a second after.
+                for (var k = 1; k <= 60 * 8 + 15; k++)
+                {
+                    now = k / 60.0;
+                    inputs.Next(1 / 60.0, listening: true);
+                    director.Frame(inputs.Input, frame);
+                    renderer.Render(frame);
+                    if (k != 60 * 8 + 4 && k != 60 * 8 + 15)
+                        continue;
+                    var pixels = renderer.ReadPixels();
+                    long lit = 0, burnt = 0;
+                    for (var i = 0; i < pixels.Length; i += 4)
+                    {
+                        pixels[i + 3] = 255;
+                        var v = pixels[i] + pixels[i + 1] + pixels[i + 2];
+                        if (v > 60) lit++;
+                        if (v > 740) burnt++;
+                    }
+                    var count = pixels.Length / 4.0;
+                    var late = k == 60 * 8 + 15;
+                    Console.WriteLine($"{scene.Name,-12} {(late ? "after" : "kick "),-5}: {100 * lit / count:0}% lit, {100 * burnt / count:0.0}% white");
+                    if (lit / count < 0.05 || burnt / count > 0.15)
+                        failures.Add($"{scene.Name} {(late ? "after" : "on the kick")}");
+                    var image = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
+                    dc.DrawImage(image, new Rect(left + (late ? width + gap : 0), top + label - gap, width, height));
+                }
+                foreach (var error in renderer.ShaderErrors)
+                {
+                    Console.WriteLine($"  {scene.Name}: {error}");
+                    failures.Add($"{scene.Name}'s shader");
+                }
+            }
+        }
+
+        var bitmap = new RenderTargetBitmap(columns * sheetWidth, rows * cellHeight + gap, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(sheet);
+        using (var stream = File.Create(outPath))
+        {
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            encoder.Save(stream);
+        }
+        Console.WriteLine($"saved {outPath}");
         Console.WriteLine(failures.Count == 0 ? "ALL OK" : "FAILED: " + string.Join(", ", failures));
         return failures.Count == 0 ? 0 : 1;
     }

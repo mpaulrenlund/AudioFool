@@ -4,8 +4,8 @@ namespace AudioFool.Core.Visualizer;
 /// One of the visualizer's pictures, written as a MilkDrop preset is: each frame it
 /// sets MilkDrop's per-frame values (<see cref="Frame"/>), may move grid points one
 /// by one (<see cref="Move"/>, MilkDrop's per-vertex equations), adds custom shapes
-/// (<see cref="Shapes"/>) and may bring its own composite shader in MilkDrop 2's
-/// form (<see cref="CompShader"/>). AudioFool's own scenes are built round the kick
+/// (<see cref="Shapes"/>) and may bring its own warp and composite shaders in
+/// MilkDrop 2's form (<see cref="WarpShader"/>, <see cref="CompShader"/>). AudioFool's own scenes are built round the kick
 /// drum (<see cref="SceneInput.Punch"/>) and kept calm.
 /// </summary>
 public abstract class Scene : IVertexMotion
@@ -15,6 +15,15 @@ public abstract class Scene : IVertexMotion
 
     /// <summary>Whether <see cref="Move"/> changes grid points one by one.</summary>
     public virtual bool MovesVertices => false;
+
+    /// <summary>
+    /// A MilkDrop 2 warp shader ("shader_body { ... }"): how the last frame is laid
+    /// back into this one, or null for MilkDrop's own (moved by the grid, faded by
+    /// decay). It runs every frame on its own result, so anything it does a little of
+    /// must be scaled by _frames (this frame in 60ths of a second) or use _decay
+    /// (decay over this frame), or it would run faster on a faster screen.
+    /// </summary>
+    public virtual string? WarpShader => null;
 
     /// <summary>A MilkDrop 2 comp shader ("shader_body { ... }"), or null for MilkDrop's own composite.</summary>
     public virtual string? CompShader => null;
@@ -37,7 +46,16 @@ public abstract class Scene : IVertexMotion
     }
 
     /// <summary>AudioFool's scenes, a fresh set.</summary>
-    public static Scene[] All() => [new TunnelScene(), new SmokeScene(), new RingsScene()];
+    public static Scene[] All() =>
+    [
+        new TunnelScene(), new SmokeScene(), new RingsScene(),
+        new KaleidoscopeScene(), new StarfieldScene(), new InkScene(),
+        new RibbonsScene(), new LandscapeScene(), new CrystalScene(),
+    ];
+
+    /// <summary>A colour handed to the scene's shaders in three q values from <paramref name="at"/> (0 is q1).</summary>
+    protected static void SetColour(MilkValues v, int at, (double R, double G, double B) colour) =>
+        (v.Q[at], v.Q[at + 1], v.Q[at + 2]) = colour;
 
     /// <summary>A colour from hue (0 to 1, wrapping), saturation and value.</summary>
     protected static (double R, double G, double B) Hsv(double hue, double saturation, double value)
