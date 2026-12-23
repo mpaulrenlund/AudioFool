@@ -5508,6 +5508,34 @@ longer opens taller than its cards (a second fit once on screen).
   a later round); no frame-rate setting. projectM stayed out (session 65's call).
   Committed on wrap-up.
 
+### 2026-12-22: session 96, six more visualizer scenes
+
+- **The request:** "Is now a good time to make a bunch of varied visualizer templates?"
+  Answered yes, six first rather than many, after one engine addition; "Build the six".
+- **Built:** `Scene.WarpShader` with `MilkFrame.WarpShader` / `BlendsWarp`, both warps drawn
+  during a change; `_decay` and `_frames` in the shaders' environment;
+  `MilkRenderer.Prepare` (shaders compiled ahead on another thread); `MilkShape.Streak`;
+  `ShaderScenes.cs` with the six. ThemeLab: `--window scenesheet`, `--intensity` and
+  `--scene` for `scenescore`, every scene stepped through in `--window visualizer`.
+- **Found on the way:**
+  - **Samplers in the wrong slot.** Session 94 took a shader's texture and its sampler to
+    share a slot; the compiler numbers them apart, by first use. Ink and Starfield were
+    the first scenes where they differed: Ink had a hard frame round it (reads past the
+    edge came back from the other side) and Starfield's cloud ran in streaks (its noise
+    held at the edge). The streaks were first taken for the noise's grids lining up; a
+    probe of the noise alone had come out clean, since with one sampler the slots agree.
+  - **The window check's first "stalls" (up to 284 ms) weren't the picture's:** it timed
+    them from ThemeLab's UI thread. On the visualizer's own thread the longest is 17 ms.
+  - Ink's first flow read its slopes from blur level 2, too fine at 2560 × 1440: jagged
+    outlines. Level 3, with the mixing scaled to the height, is smooth.
+  - Stars drawn as dots can't keep up with a kick's surge, however many: a line from the
+    last place to this one does.
+- **Measured:** design/progress.md, *Six more visualizer scenes*.
+- **Installed** with `tools\ship.ps1`. Committed `5b7b25f`.
+- **The user's verdict** (2026-12-22), asked whether all six stay once watched with real
+  music: "Keep all six". Smoke, the default intensity and the window's opening place are
+  still to be judged.
+
 ## Reference notes retired from the handoff
 
 

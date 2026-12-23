@@ -1,6 +1,6 @@
 # AudioFool — session handoff
 
-Updated 2026-12-21 (session 95: the visualizer's timing in Bit-Perfect). Read this alongside
+Updated 2026-12-22 (session 96: six more visualizer scenes). Read this alongside
 `README.md`: the README covers *how the app works*, this covers *where things stand and
 what is open*. How-to and reference notes are in `docs/` (index at the end); read a file
 only when its line says so. What each past session changed, and why, is in
@@ -57,20 +57,19 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
   the user's own YouTube Data API key (DPAPI-encrypted, as History Sync's token).
   Built, installed, committed `e0d6cee`, pushed, **confirmed by the user** ("It works").
   Not in a release yet. Details: `design/progress.md`, README *Genius*.
-- **Session 94 (2026-12-20): the visualizer is back**, our own MilkDrop-style engine
-  (Direct3D 11; Tunnel, Smoke and Rings, each built round the kick; `docs/architecture.md`,
-  *The visualizer*). Built, installed, committed (see `git log`). **Confirmed by the
-  user in shared output: on the beat** (2026-12-21); **in Bit-Perfect it isn't** (open
-  bug, below). Smoke's beat score (0.36) is under the 0.5 bar; Tunnel 0.66, Rings 0.64.
-  Test files: `C:\Users\MarcusRenlund\Music\AudioFool visualizer test\` (delete when done).
-- **Session 95 (2026-12-21): the Bit-Perfect timing.** A silent probe (ThemeLab
-  `--window heardclock`) found AudioFool's side the same in both modes; the
-  difference is after the sound leaves the app, which it can't see. So a **timing
-  nudge, `[` / `]`**, 5 ms a press, ±90 ms, kept apart for shared and Bit-Perfect (the
-  user's call: permanent, per mode). Built, 1,414 tests, ThemeLab `--window visualizer`
-  ALL OK both themes, installed (19 files, hashes identical). **Not committed; the
-  user hasn't set it yet** (step 1). Details: `design/progress.md`, `docs/architecture.md`.
-- **1,406 tests** pass. **Last release: v0.14.1** (2026-12-08, tag on `563ce68`): the
+- **Sessions 94 and 95 (2026-12-20/21): the visualizer is back**, our own MilkDrop-style
+  engine (Direct3D 11; `docs/architecture.md`, *The visualizer*). **Confirmed by the user
+  in shared output: on the beat.** In Bit-Perfect it wasn't: the difference is after the
+  sound leaves the app, so there is a **timing nudge, `[` / `]`**, kept per mode
+  (committed `a9426cc`; **the user hasn't set it yet**, step 1). Test files:
+  `C:\Users\MarcusRenlund\Music\AudioFool visualizer test\` (delete when done).
+- **Session 96 (2026-12-22): six more scenes**, nine in all: Kaleidoscope, Starfield, Ink,
+  Ribbons, Landscape, Crystal (`ShaderScenes.cs`), each with a warp shader of its own (new
+  in the engine). A named picture of each: `design/screenshots/visualizer-scenes.png`. Beat
+  score 0.70 to 0.87 against the 0.5 bar; Smoke's 0.36 is still under. Found and fixed on
+  the way: samplers bound to the wrong slot (`docs/architecture.md`). ThemeLab ALL OK in
+  both themes, installed. **All six stay (the user's call, 2026-12-22).** Committed `5b7b25f`.
+- **1,437 tests** pass. **Last release: v0.14.1** (2026-12-08, tag on `563ce68`): the
   in-app update's fix (every assembly loaded before the swap). v0.14.0 (`6db23ad`) had
   the mini player, cover art for a single song, Keyboard Shortcuts window, Listening
   History's and Statistics' new columns (sessions 86–89).
@@ -153,10 +152,11 @@ about step 1 (ask; don't re-explain), then which of 2, 3 and 4.
    - **Session 95, the timing nudge:** with the click track, Bit-Perfect on, press `[`
      or `]` until the picture lands on the clicks; then the same with it off. Which
      way, and how far, each needed (the visualizer's close line in playback.log has both).
-   - **Session 94, the visualizer** (on the beat in shared, confirmed): does Smoke read as
-     on the beat (under the bar)? Is intensity 5 right? Which scenes stay? Where does it
-     open (it reuses session 58's saved place; unchecked)? MilkDrop presets: later, the
-     user's call after living with the scenes.
+   - **Session 94, the visualizer** (session 96's six scenes are settled: they stay): does
+     Smoke read as on the beat? Is intensity 5 right? Where does the window open (session
+     58's saved place; unchecked)? Then, if wanted: a way to hold a scene or leave one out
+     (nine at a minute each). MilkDrop presets: later, the user's call after living with
+     the scenes.
    - **Session 89:** the seekbar waveform as tall as Play/Pause; Edit Tags on one song of
      an album with different covers: Choose Image… or Search Internet…, then Save (that
      song's picture only; the bar's cover follows).

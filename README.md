@@ -750,7 +750,7 @@ presets, every scene is built round the kick drum: AudioFool finds each kick in 
 you hear (the low end, about 35 to 130 Hz, jumping well above the moment before it)
 and the picture moves on it.
 
-- **Three scenes**, changing about once a minute on a beat, blended over three
+- **Nine scenes**, changing about once a minute on a beat, blended over three
   seconds, each starting in a fresh colour:
   - **Tunnel:** the picture flows towards you through a ring made of the waveform;
     each kick speeds the zoom, the edges most, then it eases back.
@@ -759,6 +759,20 @@ and the picture moves on it.
   - **Rings:** each kick releases a ring that spreads and fades while the picture
     turns slowly; a soft glow in the middle swells with the kick, and the treble
     sparkles.
+  - **Kaleidoscope:** soft lights and the waveform, mirrored round the middle; each
+    kick turns the folds and swells the lights.
+  - **Starfield:** stars flying at you past a dim cloud; each kick surges the flight
+    and stretches them into streaks.
+  - **Ink:** each kick drops colour that spreads, runs together and curls like ink in
+    water, lit as a liquid.
+  - **Ribbons:** the left channel sheds silk upwards, the right downwards; each kick
+    swells both and throws the silk further.
+  - **Landscape:** a wireframe country flown over at a steady pace; each kick throws
+    the hills up.
+  - **Crystal:** nested outlines turning against each other, their trails split into
+    rainbow colours; each kick swells them from the inside out.
+
+  A picture of each: `design/screenshots/visualizer-scenes.png`.
 - **Right / Left:** the next or previous scene.
 - **Up / Down:** how hard the beat hits, 1 to 10 (saved). The level shows for a
   moment in the bottom-right corner.

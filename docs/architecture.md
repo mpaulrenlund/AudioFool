@@ -427,14 +427,30 @@ entries for Add Folder bind their commands via
   `ComputeGridAlphaValues`, from the BSD source in the MilkDrop3 repository), without
   the half-texel offset and with the motion values scaled from 60 Hz to the real
   frame time (zoom and stretch as powers, the rest in proportion). A scene is a preset
-  written in C#: per-frame (`Frame`), per-vertex (`Move`), custom shapes, and a comp
-  shader in MilkDrop 2's text (`shader_body { ... }`) that `MilkShaders.Wrap` puts in
-  MilkDrop's environment (sampler_main, GetBlur1, q1 to q32, rad, ang, hue_shader).
+  written in C#: per-frame (`Frame`), per-vertex (`Move`), custom shapes, and a warp
+  and a comp shader in MilkDrop 2's text (`shader_body { ... }`) that
+  `MilkShaders.Wrap` puts in MilkDrop's environment (sampler_main, GetBlur1, q1 to q32,
+  rad, ang, hue_shader).
+- **A scene's own warp shader** (session 96; the six in `ShaderScenes.cs` each have one)
+  decides how the last frame is laid into this one, which is what makes scenes look
+  different in kind. It runs every frame on its own result, so its amounts must be
+  scaled to the frame's time, or it runs faster at 144 Hz than at 60: `_decay` (decay
+  over this frame) and `_frames` (this frame in 60ths of a second), AudioFool's own
+  additions to MilkDrop's names. GetBlur1 to 3 in a warp are the last frame's, as in
+  MilkDrop. During a change the leaving scene's warp is drawn first and the new one's
+  over it (`MilkFrame.BlendsWarp`), both through the blended grid; two scenes on
+  MilkDrop's own warp still take one pass with the values blended.
+- **Shaders are compiled ahead** on another thread as the visualizer opens
+  (`MilkRenderer.Prepare`): left to a scene's own first frame, that frame took 9 to
+  33 ms, a dropped frame or two at each change.
 - **MilkDrop's HLSL compiles for Direct3D 11 as written:** d3dcompiler_47 (part of
   Windows) with `EnableBackwardsCompatibility` takes Direct3D 9's `sampler` and
-  `tex2D`; each such sampler becomes a texture and a sampler at the same slot, under
-  the name declared, so the renderer binds them by name from the shader's reflection
-  (checked in session 94 with a declared `sampler sampler_custom;`). A shader that
+  `tex2D`; each such sampler becomes a texture and a sampler under the name declared,
+  so the renderer binds them by name from the shader's reflection. **Their slots can
+  differ**: the compiler numbers textures and samplers apart, by first use. Session 94
+  took them for the same, so a shader reading its samplers in another order than they
+  are declared got another's wrapping (session 96: a frame round Ink, streaks in
+  Starfield's cloud); `Compiled.Samplers` now holds both. A shader that
   won't compile is logged (`MilkRenderer.ShaderErrors`) and MilkDrop's own composite is
   drawn instead.
 - **The picture is kept in floating point** (R16G16B16A16) so trails fade smoothly to
