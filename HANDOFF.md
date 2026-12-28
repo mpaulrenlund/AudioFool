@@ -1,6 +1,6 @@
 # AudioFool — session handoff
 
-Updated 2026-12-22 (session 96: six more visualizer scenes). Read this alongside
+Updated 2026-12-27 (session 97: "Q2" in Recently Played). Read this alongside
 `README.md`: the README covers *how the app works*, this covers *where things stand and
 what is open*. How-to and reference notes are in `docs/` (index at the end); read a file
 only when its line says so. What each past session changed, and why, is in
@@ -63,12 +63,14 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
   sound leaves the app, so there is a **timing nudge, `[` / `]`**, kept per mode
   (committed `a9426cc`; **the user hasn't set it yet**, step 1). Test files:
   `C:\Users\MarcusRenlund\Music\AudioFool visualizer test\` (delete when done).
-- **Session 96 (2026-12-22): six more scenes**, nine in all: Kaleidoscope, Starfield, Ink,
-  Ribbons, Landscape, Crystal (`ShaderScenes.cs`), each with a warp shader of its own (new
-  in the engine). A named picture of each: `design/screenshots/visualizer-scenes.png`. Beat
-  score 0.70 to 0.87 against the 0.5 bar; Smoke's 0.36 is still under. Found and fixed on
-  the way: samplers bound to the wrong slot (`docs/architecture.md`). ThemeLab ALL OK in
-  both themes, installed. **All six stay (the user's call, 2026-12-22).** Committed `5b7b25f`.
+- **Session 96 (2026-12-22): six more scenes**, nine in all (`ShaderScenes.cs`; a named
+  picture of each: `design/screenshots/visualizer-scenes.png`). Installed, committed
+  `5b7b25f`. **All six stay (the user's call).** Smoke's beat score, 0.36, is still under
+  the 0.5 bar.
+- **Session 97 (2026-12-27): plays from the Shanling Q2 player** (device `q2`, uploaded by
+  its own app) end in " · Q2" in Listening History's Recently Played, as the phone's in
+  " · Phone". Checked in ThemeLab, both themes; **installed 2026-12-27, not yet seen by the
+  user**. The phone app gets the same label in its own repository.
 - **1,437 tests** pass. **Last release: v0.14.1** (2026-12-08, tag on `563ce68`): the
   in-app update's fix (every assembly loaded before the swap). v0.14.0 (`6db23ad`) had
   the mini player, cover art for a single song, Keyboard Shortcuts window, Listening

@@ -5536,6 +5536,19 @@ longer opens taller than its cards (a second fit once on screen).
   music: "Keep all six". Smoke, the default intensity and the window's opening place are
   still to be judged.
 
+### 2026-12-27: session 97, "Q2" in Recently Played
+
+- **Why:** the Shanling Q2 player's own app (a separate project) began uploading its plays
+  to the shared listening record that day, as `q2-<yyyy-MM>.json`. `ListenLog` took the
+  files as they were; only the label was missing, so the plays looked like this PC's.
+- **Built:** `ListeningHistoryViewModel.Q2Device`, and `MakeRecentRow` names the device from
+  one switch. ThemeLab's listening case has a Q2 play, and its label checks now compare each
+  recent row with its play's device (before: some row ends in "Phone", some row doesn't).
+- **In the contract** (`docs/listening-history.md`): device `q2`, and that its time heard is
+  an estimate, from start times only.
+- **Measured:** design/progress.md, *"Q2" on the Shanling Q2 player's plays*.
+- **Installed** with `tools\ship.ps1` (19 files, hashes identical; the app wasn't running).
+
 ## Reference notes retired from the handoff
 
 

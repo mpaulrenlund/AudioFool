@@ -504,7 +504,7 @@ Logo menu → **Listening History** (or **Ctrl+Y**) shows it, laid out like Stat
 - **TOP ARTISTS, TOP ALBUMS, TOP TRACKS**: ten each for the period, as "312 plays ·
   1,040 min", with bars measured by plays against the first.
 - **RECENTLY PLAYED**: the last 20 plays, newest first, whatever the period; plays from
-  the phone end in "· Phone".
+  the phone end in "· Phone", and from the Shanling Q2 player in "· Q2".
 - **SUMMARY**, under TOP TRACKS: the period at a glance. A cover of the top artist's
   (their most-played album's, or any of theirs the library holds), the top five artists
   and tracks side by side, and the minutes. It follows the period; nothing on it is

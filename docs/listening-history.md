@@ -31,7 +31,16 @@ AudioFool-Android: **keep the two in step with it.**
 
 One file per device and month, named `<device>-<yyyy-MM>.json` (the month of the
 listen's start, in UTC): `desktop-2026-12.json`, `phone-2026-12.json`. Device is
-`desktop` or `phone`; a name not matching `^[a-z0-9_]+-\d{4}-\d{2}\.json$` is ignored.
+`desktop`, `phone` or `q2`; a name not matching `^[a-z0-9_]+-\d{4}-\d{2}\.json$` is
+ignored.
+
+`q2` is the Shanling Q2 player, whose files are `q2-<yyyy-MM>.json` (since 2026-12-27,
+uploaded by its own app, a separate project). **Its time heard is an estimate:** the Q2's
+log has only start times, so a song counts as heard until the next one starts, capped at
+its length.
+
+Recently Played ends a play's line with the device it came from: " · Phone" or " · Q2",
+the same words in both apps. Every other device's plays end in nothing.
 
 ```json
 {
