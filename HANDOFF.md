@@ -69,8 +69,8 @@ commit. More (vendored DLLs, `eol=lf`, ignores): `docs/build-and-release.md`.
   the 0.5 bar.
 - **Session 97 (2026-12-27): plays from the Shanling Q2 player** (device `q2`, uploaded by
   its own app) end in " · Q2" in Listening History's Recently Played, as the phone's in
-  " · Phone". Checked in ThemeLab, both themes; **installed 2026-12-27, not yet seen by the
-  user**. The phone app gets the same label in its own repository.
+  " · Phone". Checked in ThemeLab, both themes; installed, committed `48219d7`, **not yet seen
+  by the user**. The phone app gets the same label in its own repository.
 - **1,437 tests** pass. **Last release: v0.14.1** (2026-12-08, tag on `563ce68`): the
   in-app update's fix (every assembly loaded before the swap). v0.14.0 (`6db23ad`) had
   the mini player, cover art for a single song, Keyboard Shortcuts window, Listening

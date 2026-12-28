@@ -5548,6 +5548,7 @@ longer opens taller than its cards (a second fit once on screen).
   an estimate, from start times only.
 - **Measured:** design/progress.md, *"Q2" on the Shanling Q2 player's plays*.
 - **Installed** with `tools\ship.ps1` (19 files, hashes identical; the app wasn't running).
+  Committed `48219d7`.
 
 ## Reference notes retired from the handoff
 
