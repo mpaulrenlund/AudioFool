@@ -40,6 +40,9 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
 
     public const string PhoneDevice = "phone";
 
+    /// <summary>The Shanling Q2 music player, whose plays its own app uploads.</summary>
+    public const string Q2Device = "q2";
+
     private const HistoryPeriod FirstPeriod = HistoryPeriod.YearToDate;
 
     private readonly ListenLog _log;
@@ -346,8 +349,14 @@ public sealed partial class ListeningHistoryViewModel : ObservableObject, IDispo
     private ListeningRow MakeRecentRow(Listen play, DateTimeOffset now)
     {
         var detail = play.Album.Length == 0 ? play.Artist : $"{play.Artist} · {play.Album}";
-        if (play.Device == PhoneDevice)
-            detail = detail.Length == 0 ? "Phone" : $"{detail} · Phone";
+        var device = play.Device switch
+        {
+            PhoneDevice => "Phone",
+            Q2Device => "Q2",
+            _ => null,
+        };
+        if (device is not null)
+            detail = detail.Length == 0 ? device : $"{detail} · {device}";
 
         var when = HistoryTime.Ago(play.StartedAt, now, _clock.LocalTimeZone);
         return new ListeningRow(play.Title, when, detail, null, ListeningKind.Song, _match.Song(play.Artist, play.Title));

@@ -17,7 +17,7 @@ public sealed record Listen
     /// <summary>When the song started, in Unix milliseconds (UTC). With <see cref="Device"/>, what makes a listen unique.</summary>
     public long At { get; init; }
 
-    /// <summary>"desktop" or "phone".</summary>
+    /// <summary>"desktop", "phone" or "q2" (the Shanling Q2 player); "lastfm" or "spotify" for an imported listen.</summary>
     public string Device { get; init; } = "";
 
     public string Title { get; init; } = "";

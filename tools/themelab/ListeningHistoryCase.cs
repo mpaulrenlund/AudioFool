@@ -65,10 +65,12 @@ internal static partial class Program
         if (state != "empty")
         {
             // This week: 10 plays of the first, 9 of the second ... 1 of the last,
-            // two minutes each, every third on the phone; and one skip.
+            // two minutes each, every third on the phone, the first's second on the
+            // Shanling Q2 (2026-12-27); and one skip.
             for (var i = 0; i < picks.Count; i++)
                 for (var k = 1; k <= picks.Count - i; k++)
-                    log.Add(Make(i, HistoryNow.AddHours(-(i * 3 + k)).AddMinutes(-i), 120_000, k % 3 == 0 ? "phone" : "desktop"));
+                    log.Add(Make(i, HistoryNow.AddHours(-(i * 3 + k)).AddMinutes(-i), 120_000,
+                        k % 3 == 0 ? "phone" : (i, k) == (0, 2) ? "q2" : "desktop"));
             log.Add(Make(0, HistoryNow.AddMinutes(-30), 20_000, "desktop"));
 
             // Last year: five plays each of the first four.
@@ -202,6 +204,30 @@ internal static partial class Program
             Settle(100);
         }
 
+        // One play from each device, and one with no artist or album, in a record of
+        // their own: only the phone's and the Q2's are labelled (2026-12-27).
+        void CheckDeviceLabels()
+        {
+            (string Device, string Label)[] devices = [("desktop", ""), ("phone", "Phone"), ("q2", "Q2"), ("lastfm", ""), ("spotify", ""), ("tablet", "")];
+            var each = ListenLog.Load(Path.Combine(Path.GetTempPath(), "ThemeLabListens", Guid.NewGuid().ToString("N")), DateTime.UtcNow);
+            for (var i = 0; i < devices.Length; i++)
+            {
+                var play = Make(0, HistoryNow.AddHours(-1 - 2 * i), 120_000, devices[i].Device);
+                each.Add(play);
+                each.Add(play with { At = HistoryNow.AddHours(-2 - 2 * i).ToUnixTimeMilliseconds(), Artist = "", Album = "", AlbumArtist = "" });
+            }
+
+            using var labels = new ListeningHistoryViewModel(each, vm.StatisticsTracks, null, clock);
+            var loading = labels.LoadAsync();
+            for (var i = 0; i < 100 && !loading.IsCompleted; i++)
+                Settle(50);
+
+            var names = $"{picks[0].Artist} · {picks[0].Album}";
+            var expected = devices.SelectMany(d => new[] { d.Label.Length == 0 ? names : $"{names} · {d.Label}", d.Label.Length == 0 ? null : d.Label });
+            Check(labels.Recent.Select(r => r.Detail).SequenceEqual(expected),
+                "device labels, alone and after the names: " + string.Join(", ", devices.Select((d, i) => $"{d.Device} '{labels.Recent.ElementAtOrDefault(2 * i + 1)?.Detail}'")));
+        }
+
         var card = (FrameworkElement)dialog.FindName("SummaryCard");
         if (state == "empty")
         {
@@ -244,8 +270,16 @@ internal static partial class Program
                 ? history.Recent[0].Value == "5 min ago" && history.Recent[0].Detail!.EndsWith(" · Phone")
                 : history.Recent[0].Value == "1 hour ago" && !history.Recent[0].Detail!.EndsWith(" · Phone"),
             $"recent first '{history.Recent[0].Value}' '{history.Recent[0].Detail}'");
-        Check(history.Recent.Any(r => r.Detail?.EndsWith(" · Phone") == true) && history.Recent.Any(r => r.Detail?.EndsWith(" · Phone") == false),
-            "phone plays marked, the desktop's not");
+
+        // Each recent row beside the play it shows, so its device is known.
+        var recentPlays = ListenStats.Recent(log.All(), ListeningHistoryViewModel.RecentCount).Zip(history.Recent).ToList();
+        bool EndsAs(string device, string label) =>
+            recentPlays.Any(p => p.First.Device == device)
+            && recentPlays.Where(p => p.First.Device == device).All(p => p.Second.Detail == $"{p.First.Artist} · {p.First.Album}{label}");
+        Check(EndsAs("phone", " · Phone") && EndsAs("desktop", ""), "phone plays marked, the desktop's not");
+        Check(recentPlays.Count(p => p.First.Device == "q2") == 1 && EndsAs("q2", " · Q2"),
+            $"the Q2's play marked: '{recentPlays.FirstOrDefault(p => p.First.Device == "q2").Second?.Detail}'");
+        CheckDeviceLabels();
         Check(state != "loaded" || sync!.Calls == 1, "one sync when the window opens");
 
         // The SUMMARY card (2026-12-07): under TOP TRACKS, a square cover of the top
